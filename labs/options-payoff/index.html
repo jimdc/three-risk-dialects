@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Option Payoff Intuition Builder</title>
+  <link rel="stylesheet" href="../../site/style.css">
+  <style>
+    .type-toggle {
+      display: flex;
+      gap: 0;
+      margin-bottom: 1rem;
+    }
+    .type-toggle button {
+      flex: 1;
+      padding: 0.5rem 1rem;
+      border: 1px solid var(--color-border);
+      background: var(--color-bg);
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: var(--color-text-light);
+      transition: background 0.1s, color 0.1s;
+    }
+    .type-toggle button:first-child {
+      border-right: none;
+    }
+    .type-toggle button.active {
+      background: var(--color-primary);
+      color: #fff;
+      border-color: var(--color-primary);
+    }
+    .type-toggle button:hover:not(.active) {
+      background: var(--color-bg-alt);
+    }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <a href="../../site/index.html">Home</a>
+    <a href="../drawdown-recovery/index.html">Drawdown & Recovery</a>
+    <a href="../volatility/index.html">Volatility</a>
+    <a href="../order-book/index.html">Order Book</a>
+    <a href="../leverage-liquidation/index.html">Leverage & Liquidation</a>
+    <a href="../yield-curve/index.html">Yield Curve</a>
+    <a href="../bond-duration/index.html">Bond Duration</a>
+    <a href="../options-payoff/index.html">Option Payoff</a>
+    <a href="../put-call-parity/index.html">Put-Call Parity</a>
+    <a href="../dca-vs-lump-sum/index.html">DCA vs Lump Sum</a>
+    <a href="../../docs/methods.html">Methods</a>
+    <a href="../../docs/sources.html">Sources</a>
+  </nav>
+
+  <h1 id="page-title">Option Payoff Intuition Builder</h1>
+  <p id="page-intro">Explore how strike price, premium, volatility, and time to expiration shape the payoff, profit, and theoretical value of vanilla options.</p>
+
+  <div class="lab-layout">
+    <div class="lab-controls" id="controls"></div>
+    <div class="lab-visuals" id="visuals"></div>
+  </div>
+
+  <div id="quiz-container"></div>
+
+  <script type="module">
+    import {
+      callPayoff, putPayoff,
+      callProfit, putProfit,
+      callBreakeven, putBreakeven,
+      bsCallPrice, bsPutPrice,
+      callTheta,
+      payoffCurve, timeDecayCurve
+    } from "../../shared/math/options.js";
+
+    import { createChart, autoTicks } from "../../shared/charts/chart.js";
+    import { createSliderPanel } from "../../shared/components/slider.js";
+    import { createQuiz } from "../../shared/quiz/quiz.js";
+    import { t, onModeChange, createModeSelector } from "../../shared/i18n/jargon-toggle.js";
+
+    // --- Content ---
+
+    const CONTENT = {
+      title: {
+        layperson: "Option Payoff Intuition Builder",
+        tradfi: "Option Payoff Intuition Builder",
+        defi: "Option Payoff Intuition Builder"
+      },
+      intro: {
+        layperson: "Explore how the locked-in price, the cost of the option, price swings, and time until expiration shape what you earn, your profit, and what the option is worth right now.",
+        tradfi: "Explore how strike price, premium, volatility, and time to expiration shape the payoff, profit, and theoretical value of vanilla options.",
+        defi: "Explore how strike, premium, implied vol, and time to expiry shape the payoff, profit, and mark-to-market value of vanilla on-chain options (Opyn, Lyra, Hegic)."
+      },
+      optionTypeLabel: {
+        layperson: "Option Type",
+        tradfi: "Option Type",
+        defi: "Option Type"
+      },
+      callLabel: {
+        layperson: "Call (right to buy)",
+        tradfi: "Call",
+        defi: "Call"
+      },
+      putLabel: {
+        layperson: "Put (right to sell)",
+        tradfi: "Put",
+        defi: "Put"
+      },
+      panelTitle: {
+        layperson: "Settings",
+        tradfi: "Parameters",
+        defi: "Parameters"
+      },
+      sliderStrike: {
+        layperson: "Locked-in price (the price you can buy or sell at)",
+        tradfi: "Strike price",
+        defi: "Strike price"
+      },
+      sliderPremium: {
+        layperson: "Cost of the option",
+        tradfi: "Premium paid",
+        defi: "Premium paid"
+      },
+      sliderSpot: {
+        layperson: "Current price of the asset",
+        tradfi: "Underlying price",
+        defi: "Spot price (underlying)"
+      },
+      sliderDte: {
+        layperson: "Days until the option expires",
+        tradfi: "Days to expiration",
+        defi: "Days to expiry (DTE)"
+      },
+      sliderVol: {
+        layperson: "How much the price jumps around",
+        tradfi: "Volatility",
+        defi: "Implied volatility (IV)"
+      },
+      sliderRate: {
+        layperson: "Safe interest rate (government bond rate)",
+        tradfi: "Risk-free rate",
+        defi: "Risk-free rate"
+      },
+      readoutBreakeven: {
+        layperson: "Break-even price",
+        tradfi: "Break-even price",
+        defi: "Break-even price"
+      },
+      readoutBSValue: {
+        layperson: "Current option value",
+        tradfi: "Current option value (BS)",
+        defi: "Mark-to-market (BS)"
+      },
+      readoutIntrinsic: {
+        layperson: "Value if exercised now",
+        tradfi: "Intrinsic value",
+        defi: "Intrinsic value"
+      },
+      readoutTimeValue: {
+        layperson: "Extra value from time remaining",
+        tradfi: "Time value",
+        defi: "Extrinsic (time) value"
+      },
+      chart1Title: {
+        layperson: "What You Earn and Your Profit at Expiration",
+        tradfi: "Payoff and Profit at Expiration",
+        defi: "Payoff and P&L at Expiry"
+      },
+      chart1XAxis: {
+        layperson: "Asset price when the option expires",
+        tradfi: "Underlying price at expiration",
+        defi: "Spot at expiry"
+      },
+      chart1YAxis: {
+        layperson: "$ Value",
+        tradfi: "$ Value",
+        defi: "$ Value"
+      },
+      chart1AnnotStrike: {
+        layperson: "Locked-in price",
+        tradfi: "Strike",
+        defi: "Strike"
+      },
+      chart1AnnotBreakeven: {
+        layperson: "Break-even",
+        tradfi: "Break-even",
+        defi: "Break-even"
+      },
+      chart2Title: {
+        layperson: "Current Value vs Expiration Value",
+        tradfi: "Current Value vs Payoff at Expiration",
+        defi: "Mark-to-Market vs Payoff at Expiry"
+      },
+      chart2XAxis: {
+        layperson: "Current asset price",
+        tradfi: "Underlying price",
+        defi: "Spot price"
+      },
+      chart2YAxis: {
+        layperson: "$ Value",
+        tradfi: "$ Value",
+        defi: "$ Value"
+      },
+      chart3Title: {
+        layperson: "How the Option Loses Value Over Time",
+        tradfi: "Time Decay",
+        defi: "Theta Decay"
+      },
+      chart3XAxis: {
+        layperson: "Days until the option expires",
+        tradfi: "Days to expiration",
+        defi: "DTE"
+      },
+      chart3YAxis: {
+        layperson: "Option value ($)",
+        tradfi: "Option value ($)",
+        defi: "Option value ($)"
+      },
+      simplificationNote: {
+        layperson: "This model assumes price swings stay constant, prices follow a specific mathematical pattern, and you can trade at any time. Real options behave differently: price swings vary by strike price, some options can be used before expiration, and trading has costs. This tool is for learning, not for pricing real options.",
+        tradfi: "Black-Scholes assumes constant volatility, log-normal returns, and continuous trading. Real options exhibit volatility smiles, early exercise premia (American options), and discrete hedging costs. This model is pedagogically useful but not a pricing tool.",
+        defi: "Black-Scholes assumes constant IV, log-normal returns, and continuous trading. On-chain options (Opyn, Lyra, Hegic) face additional constraints: discrete settlement, gas costs for hedging, and AMM-driven skew rather than order-book-driven vol surfaces. DeFi options vaults (DOVs) like Ribbon Finance sell vol systematically, compressing premiums. This model is pedagogical, not a pricing oracle."
+      },
+      quizTitle: {
+        layperson: "Check Your Understanding",
+        tradfi: "Check Your Understanding",
+        defi: "Check Your Understanding"
+      },
+      quiz1Question: {
+        layperson: "You buy a call option with a locked-in price of $100 and pay $8 for it. When the option expires, the asset costs $105. What is your profit?",
+        tradfi: "You buy a call with strike $100 and pay $8 premium. At expiration, the underlying is at $105. What is your profit?",
+        defi: "You buy an ETH call on Lyra with $100 strike, paying $8 premium. At expiry, ETH spot is $105. What is your P&L?"
+      },
+      quiz1Misconception: {
+        layperson: "Confusing what you receive with your actual profit. You receive money but profit accounts for what you paid.",
+        tradfi: "Confusing payoff with profit. Payoff is positive but profit accounts for premium.",
+        defi: "Confusing payoff with P&L. Payoff is positive but P&L accounts for premium paid."
+      },
+      quiz1OptA: {
+        layperson: "$5 profit",
+        tradfi: "$5 profit",
+        defi: "$5 profit"
+      },
+      quiz1OptB: {
+        layperson: "-$3 loss",
+        tradfi: "-$3 loss",
+        defi: "-$3 loss"
+      },
+      quiz1OptC: {
+        layperson: "$8 profit",
+        tradfi: "$8 profit",
+        defi: "$8 profit"
+      },
+      quiz1OptD: {
+        layperson: "$0 break-even",
+        tradfi: "$0 break-even",
+        defi: "$0 break-even"
+      },
+      quiz1Explanation: {
+        layperson: "You can buy at $100 and sell at $105, so you receive $5. But you paid $8 for the option, so your profit = $5 - $8 = -$3. The option is worth something, but not enough to cover what you paid. You break even only if the asset reaches $108 (locked-in price + option cost).",
+        tradfi: "Payoff = max($105 - $100, 0) = $5. But profit = payoff - premium = $5 - $8 = -$3. The option is 'in the money' but not profitable. The distinction between payoff and profit is the premium paid. Break-even is at $108, not $100.",
+        defi: "Payoff = max($105 - $100, 0) = $5. P&L = payoff - premium = $5 - $8 = -$3. The option settles ITM but is not profitable after premium. On-chain settlement (e.g., Opyn oTokens) auto-exercises ITM options, but the protocol does not refund your premium. Break-even is strike + premium = $108."
+      },
+      quiz1Wrong5: {
+        layperson: "This is what you receive from the option, not your profit. You paid $8 for the option. Profit = what you receive - what you paid = $5 - $8 = -$3.",
+        tradfi: "This is the payoff, not the profit. You paid $8 for the option. Profit = payoff - premium = $5 - $8 = -$3.",
+        defi: "This is the payoff, not the P&L. You paid $8 premium. P&L = payoff - premium = $5 - $8 = -$3."
+      },
+      quiz1Wrong8: {
+        layperson: "This would require the asset to be at $108 or higher. At $105, you only receive $5 from exercising.",
+        tradfi: "This would require the underlying to be at $108 or higher. At $105, the payoff is only $5.",
+        defi: "This would require spot at $108+. At $105, payoff is only $5."
+      },
+      quiz1Wrong0: {
+        layperson: "Break-even for this option is $108 (locked-in price + option cost), not $105. At $105 you have a $3 loss.",
+        tradfi: "Break-even for this call is $108 (strike + premium), not $105. At $105 you have a $3 loss.",
+        defi: "Break-even = strike + premium = $108, not $105. At $105 spot you are down $3."
+      },
+      quiz2Question: {
+        layperson: "You buy a put option with a locked-in price of $100 for $4. When the option expires, the asset costs $102. What happens?",
+        tradfi: "You buy a put with strike $100 for $4 premium. At expiration, the underlying is at $102. What happens?",
+        defi: "You buy an ETH put on Hegic, strike $100, $4 premium. At expiry, ETH is at $102. What happens?"
+      },
+      quiz2Misconception: {
+        layperson: "Not understanding that the option is worth nothing if the price moves the wrong way",
+        tradfi: "Not understanding that out-of-the-money options have zero payoff at expiration",
+        defi: "Not understanding that OTM options expire worthless and the premium is gone"
+      },
+      quiz2OptA: {
+        layperson: "You receive $2",
+        tradfi: "You receive $2",
+        defi: "You receive $2"
+      },
+      quiz2OptB: {
+        layperson: "You lose the $4 you paid",
+        tradfi: "You lose the $4 premium",
+        defi: "You lose the $4 premium (rekt)"
+      },
+      quiz2OptC: {
+        layperson: "You lose $2",
+        tradfi: "You lose $2",
+        defi: "You lose $2"
+      },
+      quiz2OptD: {
+        layperson: "You break even",
+        tradfi: "You break even",
+        defi: "You break even"
+      },
+      quiz2Explanation: {
+        layperson: "A put option lets you sell at the locked-in price ($100). But the asset costs $102, so selling at $100 would be worse than selling on the market. The option is worthless and expires unused. You lose the $4 you paid. This is the most you can ever lose when buying an option.",
+        tradfi: "A put pays max(K - S, 0) = max($100 - $102, 0) = $0. The option expires worthless. Your total loss is the premium paid: $4. This is the maximum loss for an option buyer, and it occurs whenever the option expires out of the money.",
+        defi: "Put payoff = max(K - S, 0) = max($100 - $102, 0) = $0. The option expires OTM and is worthless. Your max loss is the premium: $4. On-chain options (Hegic, Opyn) auto-settle; no action needed, but the premium is non-refundable. This defined-risk profile is why DeFi protocols use options to hedge impermanent loss."
+      },
+      quiz2Wrong2: {
+        layperson: "Put options pay when the asset price is BELOW the locked-in price. At $102, the price is above $100, so the put is worth nothing.",
+        tradfi: "Puts pay when the underlying is BELOW the strike. At $102, the underlying is above $100, so the put payoff is zero.",
+        defi: "Puts pay when spot is below strike. At $102, spot > $100 strike, so the put expires OTM with zero payoff."
+      },
+      quiz2WrongMinus2: {
+        layperson: "Your loss is not based on the difference between the current price and the locked-in price. The option simply expires unused, and you lose what you paid for it.",
+        tradfi: "The loss is not based on the difference between spot and strike. The option simply expires worthless, and you lose the entire premium.",
+        defi: "Loss is not spot minus strike. The option expires worthless; you lose the full premium. On-chain, this is a sunk cost from the initial transaction."
+      },
+      quiz2Wrong0: {
+        layperson: "Break-even for this option is at $96 (locked-in price minus option cost). At $102, you lose everything you paid.",
+        tradfi: "Break-even for this put is at $96 (strike - premium). At $102, you lose the full premium.",
+        defi: "Break-even = strike - premium = $96. At $102 spot, the put is deep OTM; full premium loss."
+      },
+      quiz3Question: {
+        layperson: "An option that could go either way loses value over time even if the asset price does not move. When does this value loss speed up?",
+        tradfi: "An at-the-money call option loses value over time even if the underlying price does not move. When does this time decay accelerate?",
+        defi: "An ATM call loses value over time (theta decay) even if spot does not move. When does theta accelerate?"
+      },
+      quiz3Misconception: {
+        layperson: "The value loss is not steady; it speeds up as the expiration date gets closer",
+        tradfi: "Time decay (theta) is not linear; it accelerates as expiration approaches",
+        defi: "Theta is not linear; it accelerates as expiry approaches, which is why DOVs sell short-dated options"
+      },
+      quiz3OptA: {
+        layperson: "The value loss is steady throughout the option's life",
+        tradfi: "Decay is constant throughout the option's life",
+        defi: "Theta is constant throughout the option's life"
+      },
+      quiz3OptB: {
+        layperson: "The value loss speeds up in the final weeks before expiration",
+        tradfi: "Decay accelerates in the final weeks before expiration",
+        defi: "Theta accelerates in the final weeks before expiry"
+      },
+      quiz3OptC: {
+        layperson: "The value loss is fastest at the start and slows down",
+        tradfi: "Decay is fastest at the start and slows down",
+        defi: "Theta is highest at inception and decreases"
+      },
+      quiz3OptD: {
+        layperson: "Value is only lost on the last day",
+        tradfi: "Decay only occurs on the last day",
+        defi: "Theta only hits on the last day"
+      },
+      quiz3Explanation: {
+        layperson: "The option's time value decreases proportionally to the square root of time remaining. This means the option loses more value per day as the expiration date gets closer. With 90 days left it might lose $0.05/day, but with 10 days left it might lose $0.15/day. The value loss curve bends downward when you plot it against days remaining.",
+        tradfi: "Time value decays proportionally to the square root of time remaining. This means an option loses more value per day as expiration approaches. An at-the-money option with 90 days left might lose $0.05/day, but with 10 days left it might lose $0.15/day. The time decay curve is concave when plotted against days remaining.",
+        defi: "Theta is proportional to 1/sqrt(T). ATM options bleed faster as expiry approaches. With 90 DTE, theta might be $0.05/day; at 10 DTE, $0.15/day. This is why DeFi options vaults (DOVs) like Ribbon Finance sell weekly options: they harvest the steepest part of the theta curve. On-chain options protocols price this decay into their AMM curves."
+      },
+      quiz3WrongConstant: {
+        layperson: "If the value loss were steady, the curve would be a straight line. It is not. The mathematical relationship means value loss speeds up near expiration.",
+        tradfi: "If decay were constant, the time decay curve would be a straight line. It is not. The square root relationship means decay accelerates near expiration.",
+        defi: "If theta were constant, the decay curve would be linear. The sqrt(T) relationship means theta accelerates near expiry. This non-linearity is what makes short-dated vol selling profitable for DOVs."
+      },
+      quiz3WrongFastestStart: {
+        layperson: "This is the opposite of what happens. Early in the option's life, there is relatively little daily value loss. The acceleration happens near expiration.",
+        tradfi: "This is the opposite of what happens. Early in the option's life, there is relatively little daily decay. The acceleration happens near expiration.",
+        defi: "Inverted. Early in the option's life, daily theta is minimal. Acceleration happens near expiry. This is why selling far-dated options captures less theta per day."
+      },
+      quiz3WrongLastDay: {
+        layperson: "Value loss occurs throughout the option's life but is most noticeable near expiration. It is not a one-time event on the last day.",
+        tradfi: "Decay occurs throughout the option's life but is most noticeable near expiration. It is not a discrete event on the last day.",
+        defi: "Theta bleeds continuously, not discretely. On-chain, settlement is discrete (block-by-block), but the theoretical decay is continuous and accelerates near expiry."
+      },
+      quiz4Question: {
+        layperson: "Compared to buying shares directly, buying a call option has:",
+        tradfi: "Compared to buying shares directly, buying a call option has:",
+        defi: "Compared to going spot long on a DEX, buying a call option has:"
+      },
+      quiz4Misconception: {
+        layperson: "Misunderstanding the asymmetric risk profile of options",
+        tradfi: "Misunderstanding the asymmetric risk/reward profile of options",
+        defi: "Misunderstanding the asymmetric risk/reward profile of options vs spot"
+      },
+      quiz4OptA: {
+        layperson: "The same risk profile but with leverage",
+        tradfi: "The same risk profile but with leverage",
+        defi: "The same risk profile but with leverage (like a perp)"
+      },
+      quiz4OptB: {
+        layperson: "Limited downside (what you paid) and unlimited upside",
+        tradfi: "Limited downside (premium) and unlimited upside",
+        defi: "Limited downside (premium) and unlimited upside"
+      },
+      quiz4OptC: {
+        layperson: "Unlimited downside and limited upside",
+        tradfi: "Unlimited downside and limited upside",
+        defi: "Unlimited downside and limited upside"
+      },
+      quiz4OptD: {
+        layperson: "No risk because you can choose not to use it",
+        tradfi: "No risk because you can choose not to exercise",
+        defi: "No risk because you can let it expire OTM"
+      },
+      quiz4Explanation: {
+        layperson: "A call option's maximum loss is what you paid for it (the option expires unused) and you can earn unlimited profit if the price goes up. This asymmetry is the defining feature of options. It is not free: you pay for this asymmetric exposure. Most options expire unused, meaning the seller collects the payment more often than not.",
+        tradfi: "A long call has a maximum loss equal to the premium paid (the option expires worthless) and theoretically unlimited upside. This asymmetry is the defining feature of options. It is not free: you pay the premium for this asymmetric exposure. Most options expire worthless, meaning the seller collects the premium more often than not.",
+        defi: "A long call has max loss = premium (expires OTM) and theoretically unlimited upside. This asymmetry distinguishes options from perps, which have symmetric P&L and liquidation risk. The premium is the cost of this convexity. On-chain, most options expire OTM; DOV sellers (Ribbon, StakeDAO) profit from this skew by systematically collecting premium."
+      },
+      quiz4WrongSame: {
+        layperson: "Owning shares has symmetric exposure: you gain and lose proportionally. Options have a different shape that limits your losses to what you paid.",
+        tradfi: "Shares have symmetric exposure: you gain and lose proportionally. Options have a kinked payoff that caps downside at the premium.",
+        defi: "Spot or perps have symmetric (linear) exposure. Options have convex, kinked payoff that caps downside at the premium. Perps can liquidate you; long options cannot."
+      },
+      quiz4WrongInverse: {
+        layperson: "This describes what happens to the person who SOLD the option, not the buyer. The buyer's maximum loss is what they paid.",
+        tradfi: "This describes a short call position (the seller), not the buyer. The buyer's downside is limited to the premium.",
+        defi: "This describes a short call (the writer/DOV). The buyer's downside is capped at the premium paid."
+      },
+      quiz4WrongNoRisk: {
+        layperson: "There is risk: you can lose everything you paid. Choosing not to use the option just means you lose your payment. That is still a loss.",
+        tradfi: "There is risk: you can lose the entire premium. 'Choosing not to exercise' just means you lose what you paid. That is still a loss.",
+        defi: "Risk = premium paid. Letting it expire OTM means you lose the full premium. That is still a loss, just a defined one."
+      }
+    };
+
+    // --- Mode selector ---
+
+    document.querySelector('nav').appendChild(createModeSelector());
+
+    // --- State ---
+
+    let optionType = "call";
+
+    // --- Controls ---
+
+    const controlsEl = document.getElementById("controls");
+
+    // Option type toggle
+    const toggleDiv = document.createElement("div");
+    toggleDiv.className = "slider-panel";
+
+    const toggleLabel = document.createElement("h3");
+    toggleLabel.textContent = t(CONTENT.optionTypeLabel);
+    toggleDiv.appendChild(toggleLabel);
+
+    const toggleRow = document.createElement("div");
+    toggleRow.className = "type-toggle";
+
+    const callBtn = document.createElement("button");
+    callBtn.textContent = t(CONTENT.callLabel);
+    callBtn.className = "active";
+    callBtn.addEventListener("click", () => {
+      optionType = "call";
+      callBtn.classList.add("active");
+      putBtn.classList.remove("active");
+      updateAll();
+    });
+
+    const putBtn = document.createElement("button");
+    putBtn.textContent = t(CONTENT.putLabel);
+    putBtn.addEventListener("click", () => {
+      optionType = "put";
+      putBtn.classList.add("active");
+      callBtn.classList.remove("active");
+      updateAll();
+    });
+
+    toggleRow.appendChild(callBtn);
+    toggleRow.appendChild(putBtn);
+    toggleDiv.appendChild(toggleRow);
+    controlsEl.appendChild(toggleDiv);
+
+    // Sliders
+    const sliderConfigs = [
+      { id: "strike", label: CONTENT.sliderStrike, min: 50, max: 200, step: 1, value: 100, unit: "", format: v => "$" + v.toFixed(0) },
+      { id: "premium", label: CONTENT.sliderPremium, min: 0.5, max: 30, step: 0.5, value: 5, unit: "", format: v => "$" + v.toFixed(2) },
+      { id: "spot", label: CONTENT.sliderSpot, min: 50, max: 200, step: 1, value: 100, unit: "", format: v => "$" + v.toFixed(0) },
+      { id: "dte", label: CONTENT.sliderDte, min: 1, max: 365, step: 1, value: 90, unit: "", format: v => v.toFixed(0) + " days" },
+      { id: "vol", label: CONTENT.sliderVol, min: 5, max: 100, step: 1, value: 25, unit: "", format: v => v.toFixed(0) + "%" },
+      { id: "rate", label: CONTENT.sliderRate, min: 0, max: 10, step: 0.25, value: 5, unit: "", format: v => v.toFixed(2) + "%" },
+    ];
+
+    const panel = createSliderPanel(CONTENT.panelTitle, sliderConfigs, () => updateAll());
+    controlsEl.appendChild(panel.element);
+
+    // --- Visuals ---
+
+    const visualsEl = document.getElementById("visuals");
+
+    // Readout boxes
+    const readoutDiv = document.createElement("div");
+    readoutDiv.className = "readout";
+
+    function makeReadout(labelContent, id) {
+      const item = document.createElement("div");
+      item.className = "readout-item";
+      const lbl = document.createElement("div");
+      lbl.className = "readout-label";
+      lbl.textContent = t(labelContent);
+      lbl.dataset.readoutKey = id;
+      const val = document.createElement("div");
+      val.className = "readout-value";
+      val.id = id;
+      val.textContent = "--";
+      item.appendChild(lbl);
+      item.appendChild(val);
+      readoutDiv.appendChild(item);
+      return val;
+    }
+
+    const readBreakeven = makeReadout(CONTENT.readoutBreakeven, "rd-breakeven");
+    const readBSValue = makeReadout(CONTENT.readoutBSValue, "rd-bs-value");
+    const readIntrinsic = makeReadout(CONTENT.readoutIntrinsic, "rd-intrinsic");
+    const readTimeValue = makeReadout(CONTENT.readoutTimeValue, "rd-time-value");
+
+    // Readout label content map for mode change updates
+    const readoutLabelMap = {
+      "rd-breakeven": CONTENT.readoutBreakeven,
+      "rd-bs-value": CONTENT.readoutBSValue,
+      "rd-intrinsic": CONTENT.readoutIntrinsic,
+      "rd-time-value": CONTENT.readoutTimeValue
+    };
+
+    visualsEl.appendChild(readoutDiv);
+
+    // Chart 1: Payoff and Profit at Expiration
+    const chart1Container = document.createElement("div");
+    chart1Container.className = "chart-container";
+    const chart1Title = document.createElement("h3");
+    chart1Title.textContent = t(CONTENT.chart1Title);
+    const chart1Canvas = document.createElement("canvas");
+    chart1Canvas.style.width = "100%";
+    chart1Canvas.style.height = "300px";
+    chart1Container.appendChild(chart1Title);
+    chart1Container.appendChild(chart1Canvas);
+    visualsEl.appendChild(chart1Container);
+
+    // Chart 2: Current Value vs Payoff at Expiration
+    const chart2Container = document.createElement("div");
+    chart2Container.className = "chart-container";
+    const chart2Title = document.createElement("h3");
+    chart2Title.textContent = t(CONTENT.chart2Title);
+    const chart2Canvas = document.createElement("canvas");
+    chart2Canvas.style.width = "100%";
+    chart2Canvas.style.height = "300px";
+    chart2Container.appendChild(chart2Title);
+    chart2Container.appendChild(chart2Canvas);
+    visualsEl.appendChild(chart2Container);
+
+    // Chart 3: Time Decay Curve
+    const chart3Container = document.createElement("div");
+    chart3Container.className = "chart-container";
+    const chart3Title = document.createElement("h3");
+    chart3Title.textContent = t(CONTENT.chart3Title);
+    const chart3Canvas = document.createElement("canvas");
+    chart3Canvas.style.width = "100%";
+    chart3Canvas.style.height = "300px";
+    chart3Container.appendChild(chart3Title);
+    chart3Container.appendChild(chart3Canvas);
+    visualsEl.appendChild(chart3Container);
+
+    // Simplification note
+    const noteDiv = document.createElement("p");
+    noteDiv.className = "simplification-note";
+    noteDiv.id = "simplification-note";
+    noteDiv.textContent = t(CONTENT.simplificationNote);
+    visualsEl.appendChild(noteDiv);
+
+    // --- Quiz ---
+
+    const quizEl = document.getElementById("quiz-container");
+
+    const quiz = createQuiz(CONTENT.quizTitle, [
+      {
+        id: "opt-breakeven",
+        question: CONTENT.quiz1Question,
+        misconception: CONTENT.quiz1Misconception,
+        options: [
+          { label: CONTENT.quiz1OptA, value: "5" },
+          { label: CONTENT.quiz1OptB, value: "-3" },
+          { label: CONTENT.quiz1OptC, value: "8" },
+          { label: CONTENT.quiz1OptD, value: "0" }
+        ],
+        correctValue: "-3",
+        explanation: CONTENT.quiz1Explanation,
+        wrongExplanations: {
+          "5": CONTENT.quiz1Wrong5,
+          "8": CONTENT.quiz1Wrong8,
+          "0": CONTENT.quiz1Wrong0
+        }
+      },
+      {
+        id: "opt-expire-worthless",
+        question: CONTENT.quiz2Question,
+        misconception: CONTENT.quiz2Misconception,
+        options: [
+          { label: CONTENT.quiz2OptA, value: "2" },
+          { label: CONTENT.quiz2OptB, value: "-4" },
+          { label: CONTENT.quiz2OptC, value: "-2" },
+          { label: CONTENT.quiz2OptD, value: "0" }
+        ],
+        correctValue: "-4",
+        explanation: CONTENT.quiz2Explanation,
+        wrongExplanations: {
+          "2": CONTENT.quiz2Wrong2,
+          "-2": CONTENT.quiz2WrongMinus2,
+          "0": CONTENT.quiz2Wrong0
+        }
+      },
+      {
+        id: "opt-time-decay",
+        question: CONTENT.quiz3Question,
+        misconception: CONTENT.quiz3Misconception,
+        options: [
+          { label: CONTENT.quiz3OptA, value: "constant" },
+          { label: CONTENT.quiz3OptB, value: "accelerates" },
+          { label: CONTENT.quiz3OptC, value: "fastest-start" },
+          { label: CONTENT.quiz3OptD, value: "last-day" }
+        ],
+        correctValue: "accelerates",
+        explanation: CONTENT.quiz3Explanation,
+        wrongExplanations: {
+          "constant": CONTENT.quiz3WrongConstant,
+          "fastest-start": CONTENT.quiz3WrongFastestStart,
+          "last-day": CONTENT.quiz3WrongLastDay
+        }
+      },
+      {
+        id: "opt-asymmetry",
+        question: CONTENT.quiz4Question,
+        misconception: CONTENT.quiz4Misconception,
+        options: [
+          { label: CONTENT.quiz4OptA, value: "same" },
+          { label: CONTENT.quiz4OptB, value: "asymmetric" },
+          { label: CONTENT.quiz4OptC, value: "inverse" },
+          { label: CONTENT.quiz4OptD, value: "no-risk" }
+        ],
+        correctValue: "asymmetric",
+        explanation: CONTENT.quiz4Explanation,
+        wrongExplanations: {
+          "same": CONTENT.quiz4WrongSame,
+          "inverse": CONTENT.quiz4WrongInverse,
+          "no-risk": CONTENT.quiz4WrongNoRisk
+        }
+      }
+    ]);
+
+    quizEl.appendChild(quiz);
+
+    // --- Rendering ---
+
+    function getParams() {
+      const vals = panel.getValues();
+      return {
+        K: vals.strike,
+        premium: vals.premium,
+        S: vals.spot,
+        dte: vals.dte,
+        sigma: vals.vol / 100,
+        r: vals.rate / 100,
+        T: vals.dte / 365,
+      };
+    }
+
+    function updateReadouts(p) {
+      const breakevenFn = optionType === "call" ? callBreakeven : putBreakeven;
+      const be = breakevenFn(p.K, p.premium);
+      readBreakeven.textContent = "$" + be.toFixed(2);
+
+      const priceFn = optionType === "call" ? bsCallPrice : bsPutPrice;
+      const bsVal = priceFn(p.S, p.K, p.T, p.r, p.sigma);
+      readBSValue.textContent = "$" + bsVal.toFixed(2);
+
+      const payoffFn = optionType === "call" ? callPayoff : putPayoff;
+      const intrinsic = payoffFn(p.S, p.K);
+      readIntrinsic.textContent = "$" + intrinsic.toFixed(2);
+
+      const tv = Math.max(bsVal - intrinsic, 0);
+      readTimeValue.textContent = "$" + tv.toFixed(2);
+    }
+
+    function drawChart1(p) {
+      const minSpot = Math.max(p.K * 0.5, 10);
+      const maxSpot = p.K * 1.5;
+      const data = payoffCurve(optionType, p.K, p.premium, minSpot, maxSpot, 200);
+
+      const yMin = Math.min(-p.premium * 1.5, Math.min(...data.profits) * 1.2);
+      const yMax = Math.max(...data.payoffs) * 1.2;
+      const safeYMax = yMax <= yMin ? yMin + 10 : yMax;
+
+      const chart = createChart(chart1Canvas);
+      chart.setRange([minSpot, maxSpot], [yMin, safeYMax]);
+      chart.clear();
+
+      const xTicks = autoTicks(minSpot, maxSpot, 6);
+      const yTicks = autoTicks(yMin, safeYMax, 5);
+      chart.drawAxes(t(CONTENT.chart1XAxis), t(CONTENT.chart1YAxis), xTicks, yTicks);
+
+      // Zero line
+      chart.drawHorizontalLine(0, chart.colors.zero, true);
+
+      // Loss region shading: where profit < 0
+      const lossSpotsX = [];
+      const lossSpotsY = [];
+      for (let i = 0; i < data.spots.length; i++) {
+        if (data.profits[i] < 0) {
+          lossSpotsX.push(data.spots[i]);
+          lossSpotsY.push(data.profits[i]);
+        }
+      }
+      if (lossSpotsX.length > 0) {
+        chart.drawArea(lossSpotsX, lossSpotsY, 0, chart.colors.danger, 0.1);
+      }
+
+      // Payoff line (blue)
+      chart.drawLine(data.spots, data.payoffs, chart.colors.primary, 2);
+
+      // Profit line (green)
+      chart.drawLine(data.spots, data.profits, chart.colors.tertiary, 2);
+
+      // Strike price vertical line (red dashed)
+      chart.drawVerticalLine(p.K, chart.colors.danger, true);
+      chart.drawAnnotation(p.K, safeYMax * 0.85, t(CONTENT.chart1AnnotStrike), chart.colors.danger);
+
+      // Break-even vertical line (purple dashed)
+      if (data.breakeven >= minSpot && data.breakeven <= maxSpot) {
+        chart.drawVerticalLine(data.breakeven, chart.colors.annotation, true);
+        chart.drawAnnotation(data.breakeven, safeYMax * 0.7, t(CONTENT.chart1AnnotBreakeven), chart.colors.annotation);
+      }
+    }
+
+    function drawChart2(p) {
+      const minSpot = Math.max(p.K * 0.5, 10);
+      const maxSpot = p.K * 1.5;
+      const steps = 200;
+      const step = (maxSpot - minSpot) / steps;
+
+      const spots = [];
+      const payoffs = [];
+      const bsValues = [];
+
+      const payoffFn = optionType === "call" ? callPayoff : putPayoff;
+      const priceFn = optionType === "call" ? bsCallPrice : bsPutPrice;
+
+      for (let i = 0; i <= steps; i++) {
+        const s = minSpot + i * step;
+        spots.push(s);
+        payoffs.push(payoffFn(s, p.K));
+        bsValues.push(priceFn(s, p.K, p.T, p.r, p.sigma));
+      }
+
+      const allVals = [...payoffs, ...bsValues];
+      const yMin = Math.min(0, Math.min(...allVals)) * 1.1;
+      const yMax = Math.max(...allVals) * 1.2;
+      const safeYMax = yMax <= yMin ? yMin + 10 : yMax;
+
+      const chart = createChart(chart2Canvas);
+      chart.setRange([minSpot, maxSpot], [yMin, safeYMax]);
+      chart.clear();
+
+      const xTicks = autoTicks(minSpot, maxSpot, 6);
+      const yTicks = autoTicks(yMin, safeYMax, 5);
+      chart.drawAxes(t(CONTENT.chart2XAxis), t(CONTENT.chart2YAxis), xTicks, yTicks);
+
+      // Zero line
+      chart.drawHorizontalLine(0, chart.colors.zero, true);
+
+      // Payoff at expiration (blue)
+      chart.drawLine(spots, payoffs, chart.colors.primary, 2);
+
+      // BS value (green)
+      chart.drawLine(spots, bsValues, chart.colors.tertiary, 2);
+    }
+
+    function drawChart3(p) {
+      const data = timeDecayCurve(optionType, p.S, p.K, p.dte, p.r, p.sigma, 100);
+
+      const yMin = 0;
+      const yMax = Math.max(...data.values) * 1.15;
+      const safeYMax = yMax <= 0 ? 1 : yMax;
+
+      const chart = createChart(chart3Canvas);
+      chart.setRange([0, p.dte], [yMin, safeYMax]);
+      chart.clear();
+
+      const xTicks = autoTicks(0, p.dte, 6);
+      const yTicks = autoTicks(yMin, safeYMax, 5);
+      chart.drawAxes(t(CONTENT.chart3XAxis), t(CONTENT.chart3YAxis), xTicks, yTicks);
+
+      // Value line
+      chart.drawLine(data.days, data.values, chart.colors.primary, 2);
+
+      // Midpoint annotation
+      const midIdx = Math.floor(data.days.length / 2);
+      const midDays = data.days[midIdx];
+      const midVal = data.values[midIdx];
+      chart.drawMarker(midDays, midVal, chart.colors.annotation, 4);
+      chart.drawAnnotation(midDays, midVal, "$" + midVal.toFixed(2) + " at " + midDays.toFixed(0) + "d", chart.colors.annotation);
+    }
+
+    function updateAll() {
+      const p = getParams();
+      updateReadouts(p);
+      drawChart1(p);
+      drawChart2(p);
+      drawChart3(p);
+    }
+
+    // --- Mode change handler ---
+
+    onModeChange(() => {
+      // Update page title and intro
+      document.getElementById("page-title").textContent = t(CONTENT.title);
+      document.getElementById("page-intro").textContent = t(CONTENT.intro);
+
+      // Update simplification note
+      document.getElementById("simplification-note").textContent = t(CONTENT.simplificationNote);
+
+      // Update option type toggle labels
+      toggleLabel.textContent = t(CONTENT.optionTypeLabel);
+      callBtn.textContent = t(CONTENT.callLabel);
+      putBtn.textContent = t(CONTENT.putLabel);
+
+      // Update readout labels
+      for (const [id, content] of Object.entries(readoutLabelMap)) {
+        const labelEl = readoutDiv.querySelector(`[data-readout-key="${id}"]`);
+        if (labelEl) labelEl.textContent = t(content);
+      }
+
+      // Update chart titles
+      chart1Title.textContent = t(CONTENT.chart1Title);
+      chart2Title.textContent = t(CONTENT.chart2Title);
+      chart3Title.textContent = t(CONTENT.chart3Title);
+
+      // Re-render charts to update canvas text
+      updateAll();
+    });
+
+    // Initial render
+    updateAll();
+  </script>
+</body>
+</html>

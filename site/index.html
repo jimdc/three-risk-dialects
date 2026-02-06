@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive Mechanism Labs</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <nav>
+    <a href="index.html">Home</a>
+    <a href="../labs/drawdown-recovery/index.html">Drawdown & Recovery</a>
+    <a href="../labs/volatility/index.html">Volatility</a>
+    <a href="../labs/order-book/index.html">Order Book</a>
+    <a href="../labs/leverage-liquidation/index.html">Leverage & Liquidation</a>
+    <a href="../labs/yield-curve/index.html">Yield Curve</a>
+    <a href="../labs/bond-duration/index.html">Bond Duration</a>
+    <a href="../labs/options-payoff/index.html">Option Payoff</a>
+    <a href="../labs/put-call-parity/index.html">Put-Call Parity</a>
+    <a href="../labs/dca-vs-lump-sum/index.html">DCA vs Lump Sum</a>
+    <a href="../docs/methods.html">Methods</a>
+    <a href="../docs/sources.html">Sources</a>
+  </nav>
+
+  <h1 id="page-title">Interactive Mechanism Labs</h1>
+  <p id="page-subtitle">
+    Interactive learning modules that teach core financial mechanisms
+    through sliders, visualizations, and quizzes.
+  </p>
+  <p id="page-description">
+    These are not games or trading tools. They are tools to build
+    correct quantitative intuition and expose common failure modes.
+  </p>
+
+  <h2 id="labs-heading">Available Labs</h2>
+
+  <div class="readout" style="margin-top: 1rem;" id="lesson-cards">
+    <a href="../labs/drawdown-recovery/index.html" style="text-decoration: none; color: inherit;">
+      <div class="readout-item" style="cursor: pointer;">
+        <div class="readout-label">Lesson 1</div>
+        <div class="readout-value" data-card="title-1">Drawdown and Recovery Asymmetry</div>
+        <p style="font-size: 0.85rem; color: var(--color-text-light); margin-top: 0.5rem; margin-bottom: 0;" data-card="desc-1">
+          Real market drawdowns across S&P 500, Nasdaq, Bitcoin, and Nikkei 225.
+          Why a 50% loss requires a 100% gain to recover.
+        </p>
+      </div>
+    </a>
+    <a href="../labs/volatility/index.html" style="text-decoration: none; color: inherit;">
+      <div class="readout-item" style="cursor: pointer;">
+        <div class="readout-label">Lesson 2</div>
+        <div class="readout-value" data-card="title-2">Volatility: What It Is and Isn't</div>
+        <p style="font-size: 0.85rem; color: var(--color-text-light); margin-top: 0.5rem; margin-bottom: 0;" data-card="desc-2">
+          Real S&P 500 return distributions vs normal. Why annualized volatility
+          does not tell you the chance of a specific loss. Fat tails and volatility clustering.
+        </p>
+      </div>
+    </a>
+    <a href="../labs/order-book/index.html" style="text-decoration: none; color: inherit;">
+      <div class="readout-item" style="cursor: pointer;">
+        <div class="readout-label">Lesson 3</div>
+        <div class="readout-value" data-card="title-3">Order Book Dynamics</div>
+        <p style="font-size: 0.85rem; color: var(--color-text-light); margin-top: 0.5rem; margin-bottom: 0;" data-card="desc-3">
+          Real order book data from Coinbase. Depth, spread, and slippage
+          in a liquid market (BTC) versus a thin market (SHIB).
+        </p>
+      </div>
+    </a>
+    <a href="../labs/leverage-liquidation/index.html" style="text-decoration: none; color: inherit;">
+      <div class="readout-item" style="cursor: pointer;">
+        <div class="readout-label">Lesson 4</div>
+        <div class="readout-value" data-card="title-4">Leverage and Liquidation</div>
+        <p style="font-size: 0.85rem; color: var(--color-text-light); margin-top: 0.5rem; margin-bottom: 0;" data-card="desc-4">
+          How leverage amplifies returns, how liquidation is path-dependent,
+          and why volatility matters even without trend.
+        </p>
+      </div>
+    </a>
+    <a href="../labs/yield-curve/index.html" style="text-decoration: none; color: inherit;">
+      <div class="readout-item" style="cursor: pointer;">
+        <div class="readout-label">Lesson 5</div>
+        <div class="readout-value" data-card="title-5">Yield Curve Anatomy and Inversion</div>
+        <p style="font-size: 0.85rem; color: var(--color-text-light); margin-top: 0.5rem; margin-bottom: 0;" data-card="desc-5">
+          35 years of Treasury yield curves. Scrub through time to see
+          inversions, steepening, and their relationship to recessions.
+        </p>
+      </div>
+    </a>
+    <a href="../labs/bond-duration/index.html" style="text-decoration: none; color: inherit;">
+      <div class="readout-item" style="cursor: pointer;">
+        <div class="readout-label">Lesson 6</div>
+        <div class="readout-value" data-card="title-6">Bond Duration and Interest Rate Sensitivity</div>
+        <p style="font-size: 0.85rem; color: var(--color-text-light); margin-top: 0.5rem; margin-bottom: 0;" data-card="desc-6">
+          How bond prices respond to yield changes. Duration as the key risk measure.
+          Real ETF performance during the 2022 rate hike cycle.
+        </p>
+      </div>
+    </a>
+    <a href="../labs/options-payoff/index.html" style="text-decoration: none; color: inherit;">
+      <div class="readout-item" style="cursor: pointer;">
+        <div class="readout-label">Lesson 7</div>
+        <div class="readout-value" data-card="title-7">Option Payoff Intuition</div>
+        <p style="font-size: 0.85rem; color: var(--color-text-light); margin-top: 0.5rem; margin-bottom: 0;" data-card="desc-7">
+          Payoff vs profit, break-even mechanics, time decay nonlinearity,
+          and the asymmetric risk structure of options.
+        </p>
+      </div>
+    </a>
+    <a href="../labs/put-call-parity/index.html" style="text-decoration: none; color: inherit;">
+      <div class="readout-item" style="cursor: pointer;">
+        <div class="readout-label">Lesson 8</div>
+        <div class="readout-value" data-card="title-8">Put-Call Parity and Synthetic Positions</div>
+        <p style="font-size: 0.85rem; color: var(--color-text-light); margin-top: 0.5rem; margin-bottom: 0;" data-card="desc-8">
+          The iron law linking calls, puts, and the underlying. Arbitrage enforcement
+          and how to construct any position synthetically.
+        </p>
+      </div>
+    </a>
+    <a href="../labs/dca-vs-lump-sum/index.html" style="text-decoration: none; color: inherit;">
+      <div class="readout-item" style="cursor: pointer;">
+        <div class="readout-label">Lesson 9</div>
+        <div class="readout-value" data-card="title-9">Dollar-Cost Averaging vs Lump Sum</div>
+        <p style="font-size: 0.85rem; color: var(--color-text-light); margin-top: 0.5rem; margin-bottom: 0;" data-card="desc-9">
+          When DCA helps vs hurts. Real historical data shows how timing, volatility,
+          and market regime determine which strategy wins.
+        </p>
+      </div>
+    </a>
+  </div>
+
+  <h2 id="principles-heading">Principles</h2>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;" id="principles-list">
+    <li>Mechanism-first. Show the machine, not the story.</li>
+    <li>Quantitative intuition over verbal explanation.</li>
+    <li>Falsifiability. Every explanation implies observable consequences.</li>
+    <li>No trading advice. No optimization for profit. No hype.</li>
+  </ul>
+
+  <h2 id="howto-heading">How to Use</h2>
+  <p id="howto-1">
+    Each lab presents interactive controls connected to visualizations.
+    Move the sliders to observe how changes in parameters affect outcomes.
+    The goal is to develop intuition for nonlinear relationships, thresholds,
+    and second-order effects that verbal descriptions fail to convey.
+  </p>
+  <p id="howto-2">
+    Quizzes appear at the bottom of each lab. They test mechanism understanding,
+    not recall. Predict the outcome before checking. Wrong answers receive
+    mechanistic explanations of why they fail.
+  </p>
+
+  <p style="margin-top: 2rem; font-size: 0.8rem; color: var(--color-text-light);" id="disclaimer">
+    This project contains no trading advice. Models are simplified for
+    pedagogical clarity. See <a href="../docs/methods.html">Methods</a>
+    for assumptions and limitations.
+  </p>
+
+  <script type="module">
+    import { t, onModeChange, createModeSelector } from "../shared/i18n/jargon-toggle.js";
+
+    const CONTENT = {
+      title: {
+        layperson: "Interactive Mechanism Labs",
+        tradfi: "Interactive Mechanism Labs",
+        defi: "Interactive Mechanism Labs"
+      },
+      subtitle: {
+        layperson: "Hands-on learning tools that teach how money and markets actually work, using interactive charts, adjustable controls, and quizzes.",
+        tradfi: "Interactive learning modules that teach core financial mechanisms through sliders, visualizations, and quizzes.",
+        defi: "Interactive modules for building quantitative intuition about DeFi, on-chain markets, and crypto-native financial primitives."
+      },
+      description: {
+        layperson: "These are not games or investing tips. They are tools to help you develop accurate gut feelings for how financial systems behave, especially in the situations where most people get it wrong.",
+        tradfi: "These are not games or trading tools. They are tools to build correct quantitative intuition and expose common failure modes.",
+        defi: "Not alpha. Not degen plays. Tools to stress-test your mental models of protocols, liquidation mechanics, and on-chain risk before you deploy capital."
+      },
+      labsHeading: {
+        layperson: "Available Lessons",
+        tradfi: "Available Labs",
+        defi: "Available Labs"
+      },
+      cards: {
+        "title-1": {
+          layperson: "Peak-to-Bottom Drops and Why Recovering Is Harder Than It Seems",
+          tradfi: "Drawdown and Recovery Asymmetry",
+          defi: "Crypto Winter Drawdowns and Recovery Math"
+        },
+        "desc-1": {
+          layperson: "See how far real investments have fallen from their highest points. When something drops 50%, it needs to double just to get back to where it started.",
+          tradfi: "Real market drawdowns across S&P 500, Nasdaq, Bitcoin, and Nikkei 225. Why a 50% loss requires a 100% gain to recover.",
+          defi: "BTC has drawn down 80%+ four times. ETH has seen 94% peak-to-trough. Why recovering from a crypto winter requires multiples of the drop, and how drawdown asymmetry compounds across cycles."
+        },
+        "title-2": {
+          layperson: "How Much Prices Jump Around (And What That Actually Tells You)",
+          tradfi: "Volatility: What It Is and Isn't",
+          defi: "Crypto Volatility, IV Crush, and Fat Tails"
+        },
+        "desc-2": {
+          layperson: "How daily price changes in the S&P 500 compare to what simple math predicts. Why the standard measure of risk underestimates extreme events, and why big market swings come in clusters.",
+          tradfi: "Real S&P 500 return distributions vs normal. Why annualized volatility does not tell you the chance of a specific loss. Fat tails and volatility clustering.",
+          defi: "Crypto vol dwarfs TradFi. Return distributions exhibit extreme kurtosis from exchange collapses, depegs, and cascading liquidations. Why implied volatility crush after events destroys option buyers, and what realized vol actually measures on-chain."
+        },
+        "title-3": {
+          layperson: "How Buying and Selling Actually Works Behind the Scenes",
+          tradfi: "Order Book Dynamics",
+          defi: "On-Chain Order Books, DEX Liquidity, and MEV"
+        },
+        "desc-3": {
+          layperson: "Real data from the Coinbase exchange. See how buy and sell orders line up, why large orders move the price, and why trading a popular asset costs less than trading a thinly traded one.",
+          tradfi: "Real order book data from Coinbase. Depth, spread, and slippage in a liquid market (BTC) versus a thin market (SHIB).",
+          defi: "CEX order books vs AMM liquidity pools vs on-chain CLOBs. How MEV searchers extract value from your trades, why slippage on a DEX swap differs from CEX execution, and how concentrated liquidity changes the depth profile."
+        },
+        "title-4": {
+          layperson: "Borrowing to Invest: How Amplified Bets Can Wipe You Out",
+          tradfi: "Leverage and Liquidation",
+          defi: "Perps, Protocol Liquidations, and Margin Mechanics"
+        },
+        "desc-4": {
+          layperson: "How borrowing money to invest makes gains bigger but also makes losses bigger. Why the path prices take matters (not just where they end up), and why an investment can be forced closed even if it would have recovered.",
+          tradfi: "How leverage amplifies returns, how liquidation is path-dependent, and why volatility matters even without trend.",
+          defi: "Perpetual swaps, Aave health factors, and Compound liquidation thresholds. How on-chain leverage creates cascading liquidation waterfalls, why funding rates diverge from spot, and how protocol-level margin rules differ from CEX perps."
+        },
+        "title-5": {
+          layperson: "Interest Rates by Loan Length and What They Signal About the Economy",
+          tradfi: "Yield Curve Anatomy and Inversion",
+          defi: "DeFi Yield Term Structure and Lending Rate Curves"
+        },
+        "desc-5": {
+          layperson: "35 years of US government borrowing rates. Slide through time to see how the pattern of short-term vs long-term rates changes, and what it has historically meant when short-term rates are higher than long-term rates.",
+          tradfi: "35 years of Treasury yield curves. Scrub through time to see inversions, steepening, and their relationship to recessions.",
+          defi: "How DeFi lending rates form a term structure across protocols. Variable rates on Aave vs fixed rates on Pendle. Why on-chain yield curves invert during liquidity crunches, and what utilization rates signal about protocol risk."
+        },
+        "title-6": {
+          layperson: "Why Bond Prices Fall When Interest Rates Rise (And by How Much)",
+          tradfi: "Bond Duration and Interest Rate Sensitivity",
+          defi: "Tokenized Bonds, RWA Duration, and Yield-Bearing Tokens"
+        },
+        "desc-6": {
+          layperson: "How bond prices move when interest rates change. Why longer-term bonds lose more when rates rise. Real data from the 2022 rate hikes showing which bonds got hit hardest.",
+          tradfi: "How bond prices respond to yield changes. Duration as the key risk measure. Real ETF performance during the 2022 rate hike cycle.",
+          defi: "Duration risk applies to tokenized Treasuries and RWAs on-chain. How yield-bearing tokens like sDAI embed rate sensitivity, why duration matters for protocol reserves holding tokenized bonds, and what the 2022 rate cycle did to on-chain RWA valuations."
+        },
+        "title-7": {
+          layperson: "Options: The Right to Buy or Sell at a Set Price",
+          tradfi: "Option Payoff Intuition",
+          defi: "On-Chain Options, DeFi Options Vaults, and Deribit"
+        },
+        "desc-7": {
+          layperson: "What you receive vs what you actually earn after costs. How to figure out when you break even. Why options lose value as time passes (and why that loss speeds up). Why buying an option limits your loss but not your gain.",
+          tradfi: "Payoff vs profit, break-even mechanics, time decay nonlinearity, and the asymmetric risk structure of options.",
+          defi: "Covered call vaults on Ribbon and Friktion, Deribit settlement mechanics, and on-chain option protocols. How DOV auto-roll strategies harvest theta, why on-chain options face gas and oracle risk, and how payoff structures differ between CeFi and DeFi."
+        },
+        "title-8": {
+          layperson: "The Mathematical Link Between Call Options, Put Options, and Stocks",
+          tradfi: "Put-Call Parity and Synthetic Positions",
+          defi: "Smart Contract Arbitrage and Synthetic Positions"
+        },
+        "desc-8": {
+          layperson: "The unbreakable rule connecting the price of a call option, a put option, and the stock itself. How traders enforce this rule to prevent free money, and how you can recreate any of these positions using the others.",
+          tradfi: "The iron law linking calls, puts, and the underlying. Arbitrage enforcement and how to construct any position synthetically.",
+          defi: "Put-call parity enforced by atomic arbitrage on-chain. How smart contracts enable synthetic position construction without counterparty risk, why parity violations persist longer on DEX options than on Deribit, and how flash loans compress the arb window."
+        },
+        "title-9": {
+          layperson: "Investing All at Once vs a Little at a Time",
+          tradfi: "Dollar-Cost Averaging vs Lump Sum",
+          defi: "Stacking Sats, Auto-DCA Protocols, and Aping In vs Laddering"
+        },
+        "desc-9": {
+          layperson: "Should you invest your money all at once or spread it out over weeks? Real historical data from the S&P 500 shows when each approach works better and why the answer might surprise you.",
+          tradfi: "When DCA helps vs hurts. Real historical data shows how timing, volatility, and market regime determine which strategy wins.",
+          defi: "Aping in at market top vs laddering through a bear. On-chain auto-DCA protocols, stacking sats strategies, and how crypto's regime-dependent volatility changes the DCA vs lump sum calculus compared to TradFi."
+        }
+      },
+      principlesHeading: {
+        layperson: "Principles",
+        tradfi: "Principles",
+        defi: "Principles"
+      },
+      principles: {
+        layperson: [
+          "Show how things work, not just what happened.",
+          "Build gut feelings through numbers and visuals, not just words.",
+          "Every claim should make a testable prediction.",
+          "No investing tips. No get-rich schemes. No hype."
+        ],
+        tradfi: [
+          "Mechanism-first. Show the machine, not the story.",
+          "Quantitative intuition over verbal explanation.",
+          "Falsifiability. Every explanation implies observable consequences.",
+          "No trading advice. No optimization for profit. No hype."
+        ],
+        defi: [
+          "Protocol mechanics first. Understand the smart contract, not the narrative.",
+          "Quantitative intuition over CT threads.",
+          "Falsifiability. Every claim implies an on-chain observable.",
+          "No alpha calls. No ape signals. No hype."
+        ]
+      },
+      howtoHeading: {
+        layperson: "How to Use",
+        tradfi: "How to Use",
+        defi: "How to Use"
+      },
+      howto1: {
+        layperson: "Each lesson has sliders and controls connected to charts. Move the sliders to see how changing one thing affects the outcome. The goal is to build intuition for relationships that are hard to explain in words alone, especially the surprising ones.",
+        tradfi: "Each lab presents interactive controls connected to visualizations. Move the sliders to observe how changes in parameters affect outcomes. The goal is to develop intuition for nonlinear relationships, thresholds, and second-order effects that verbal descriptions fail to convey.",
+        defi: "Each lab has interactive controls wired to on-chain-style visualizations. Adjust parameters to see how protocol mechanics respond. The goal is to build intuition for liquidation thresholds, nonlinear fee structures, and second-order effects that whitepapers fail to convey."
+      },
+      howto2: {
+        layperson: "Quizzes appear at the bottom of each lesson. They test whether you understand how things work, not whether you memorized facts. Try to predict the answer before checking. If you get it wrong, you will see an explanation of why your reasoning did not work.",
+        tradfi: "Quizzes appear at the bottom of each lab. They test mechanism understanding, not recall. Predict the outcome before checking. Wrong answers receive mechanistic explanations of why they fail.",
+        defi: "Quizzes appear at the bottom of each lab. They test protocol-level understanding, not terminology recall. Predict the outcome before checking. Wrong answers get mechanistic explanations of why the mental model breaks."
+      },
+      disclaimer: {
+        layperson: "This project does not tell you what to buy or sell. The models are simplified to make learning easier.",
+        tradfi: "This project contains no trading advice. Models are simplified for pedagogical clarity.",
+        defi: "This project contains no alpha or trade recommendations. Models are simplified for mechanism clarity. DYOR."
+      }
+    };
+
+    // Add toggle button
+    document.querySelector('nav').appendChild(createModeSelector());
+
+    function applyContent() {
+      document.getElementById("page-title").textContent = t(CONTENT.title);
+      document.getElementById("page-subtitle").textContent = t(CONTENT.subtitle);
+      document.getElementById("page-description").textContent = t(CONTENT.description);
+      document.getElementById("labs-heading").textContent = t(CONTENT.labsHeading);
+      document.getElementById("principles-heading").textContent = t(CONTENT.principlesHeading);
+      document.getElementById("howto-heading").textContent = t(CONTENT.howtoHeading);
+      document.getElementById("howto-1").textContent = t(CONTENT.howto1);
+      document.getElementById("howto-2").textContent = t(CONTENT.howto2);
+
+      // Disclaimer (preserve the link)
+      const disclaimerEl = document.getElementById("disclaimer");
+      disclaimerEl.innerHTML = t(CONTENT.disclaimer) + ' See <a href="../docs/methods.html">Methods</a> for assumptions and limitations.';
+
+      // Update lesson card titles and descriptions
+      for (const [key, pair] of Object.entries(CONTENT.cards)) {
+        const el = document.querySelector('[data-card="' + key + '"]');
+        if (el) el.textContent = t(pair);
+      }
+
+      // Update principles list
+      const listEl = document.getElementById("principles-list");
+      const items = t(CONTENT.principles);
+      const lis = listEl.querySelectorAll("li");
+      for (let i = 0; i < lis.length && i < items.length; i++) {
+        lis[i].textContent = items[i];
+      }
+    }
+
+    // Apply initial content
+    applyContent();
+
+    // Re-apply on toggle
+    onModeChange(() => applyContent());
+  </script>
+</body>
+</html>

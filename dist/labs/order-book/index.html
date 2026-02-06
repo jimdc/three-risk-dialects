@@ -1,0 +1,2108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Order Book Dynamics</title>
+  <style>
+/*
+ * Interactive Mechanism Labs
+ * Minimal stylesheet. No decorative elements.
+ * Typography: system monospace stack for precision.
+ * Layout: single column, max-width constrained.
+ */
+
+:root {
+  --color-text: #111827;
+  --color-text-light: #6b7280;
+  --color-bg: #ffffff;
+  --color-bg-alt: #f9fafb;
+  --color-border: #e5e7eb;
+  --color-primary: #2563eb;
+  --color-danger: #dc2626;
+  --color-success: #059669;
+  --color-warning: #d97706;
+  --color-annotation: #9333ea;
+  --font-mono: "SF Mono", "Fira Code", "Fira Mono", Menlo, Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--color-text);
+  background: var(--color-bg);
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+h2 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+p {
+  margin-bottom: 0.75rem;
+}
+
+a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--color-bg-alt);
+  padding: 0.1em 0.3em;
+  border-radius: 2px;
+}
+
+/* Layout: lab page */
+
+.lab-layout {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 2rem;
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 700px) {
+  .lab-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lab-controls {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+}
+
+.lab-visuals {
+  min-width: 0;
+}
+
+/* Slider controls */
+
+.slider-panel {
+  background: var(--color-bg-alt);
+  border: 1px solid var(--color-border);
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.slider-panel h3 {
+  margin-bottom: 1rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-light);
+}
+
+.slider-control {
+  margin-bottom: 1rem;
+}
+
+.slider-control:last-child {
+  margin-bottom: 0;
+}
+
+.slider-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.25rem;
+}
+
+.slider-label-row label {
+  font-size: 0.85rem;
+  color: var(--color-text);
+}
+
+.slider-value {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+input[type="range"] {
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  background: var(--color-border);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  cursor: pointer;
+}
+
+/* Charts */
+
+.chart-container {
+  margin-bottom: 1.5rem;
+}
+
+.chart-container canvas {
+  width: 100%;
+  height: 300px;
+  display: block;
+}
+
+.chart-label {
+  font-size: 0.8rem;
+  color: var(--color-text-light);
+  text-align: center;
+  margin-top: 0.25rem;
+}
+
+/* Readout / key metrics */
+
+.readout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.readout-item {
+  background: var(--color-bg-alt);
+  border: 1px solid var(--color-border);
+  padding: 0.75rem;
+}
+
+.readout-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-light);
+  margin-bottom: 0.25rem;
+}
+
+.readout-value {
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.readout-value.danger {
+  color: var(--color-danger);
+}
+
+.readout-value.success {
+  color: var(--color-success);
+}
+
+.readout-value.warning {
+  color: var(--color-warning);
+}
+
+/* Quiz */
+
+.quiz-section {
+  margin-top: 2.5rem;
+  border-top: 2px solid var(--color-border);
+  padding-top: 1.5rem;
+}
+
+.quiz-intro {
+  font-size: 0.9rem;
+  color: var(--color-text-light);
+  margin-bottom: 1.5rem;
+}
+
+.quiz-question {
+  margin-bottom: 2rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-alt);
+}
+
+.quiz-misconception-tag {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-light);
+  margin-bottom: 0.75rem;
+}
+
+.quiz-question-text {
+  font-weight: 500;
+  margin-bottom: 1rem;
+}
+
+.quiz-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.quiz-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-family: inherit;
+  transition: border-color 0.1s;
+}
+
+.quiz-option:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+.quiz-option.selected {
+  border-color: var(--color-primary);
+  background: #eff6ff;
+}
+
+.quiz-option:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.quiz-option.correct-answer {
+  border-color: var(--color-success);
+  background: #ecfdf5;
+}
+
+.quiz-submit {
+  padding: 0.5rem 1.25rem;
+  background: var(--color-primary);
+  color: white;
+  border: none;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-family: inherit;
+}
+
+.quiz-submit:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.quiz-feedback {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-left: 3px solid var(--color-border);
+}
+
+.quiz-feedback.correct {
+  border-left-color: var(--color-success);
+  background: #f0fdf4;
+}
+
+.quiz-feedback.incorrect {
+  border-left-color: var(--color-danger);
+  background: #fef2f2;
+}
+
+.feedback-header {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.feedback-explanation {
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.feedback-wrong-reason {
+  font-size: 0.9rem;
+  color: var(--color-danger);
+  margin-bottom: 0.5rem;
+}
+
+.feedback-correct {
+  font-size: 0.85rem;
+  font-weight: 500;
+  margin-bottom: 0.5rem;
+}
+
+.feedback-misconception {
+  font-size: 0.75rem;
+  color: var(--color-text-light);
+  margin-top: 0.5rem;
+}
+
+/* Prediction quiz */
+
+.quiz-prediction {
+  margin-bottom: 2rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-alt);
+}
+
+.prediction-prompt {
+  font-weight: 500;
+  margin-bottom: 1rem;
+}
+
+/* Navigation */
+
+nav {
+  margin-bottom: 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.85rem;
+}
+
+nav a {
+  margin-right: 1.5rem;
+}
+
+/* Mode selector (3-way segmented control) */
+
+.mode-selector {
+  float: right;
+  display: inline-flex;
+  border: 1px solid var(--color-border);
+  margin-top: -0.15rem;
+  padding: 0;
+  min-inline-size: auto;
+}
+
+.mode-option {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.75rem;
+  font-family: var(--font-sans);
+  border: none;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-bg-alt);
+  color: var(--color-text-light);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.mode-option:last-child {
+  border-right: none;
+}
+
+.mode-option:hover:not(.active) {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.mode-option.active {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+/* Notes / simplifications */
+
+.simplification-note {
+  font-size: 0.8rem;
+  color: var(--color-text-light);
+  font-style: italic;
+  margin-top: 0.25rem;
+}
+
+/* Button to generate new simulation */
+
+.action-btn {
+  padding: 0.5rem 1.25rem;
+  background: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-family: inherit;
+  margin-bottom: 1rem;
+}
+
+.action-btn:hover {
+  background: var(--color-bg-alt);
+  border-color: var(--color-primary);
+}
+
+</style>
+  <style>
+    .market-buttons {
+      display: flex;
+      gap: 0.4rem;
+      margin-top: 0.25rem;
+    }
+    .market-btn {
+      flex: 1;
+      padding: 0.5rem 0.25rem;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      border: 1px solid var(--color-border);
+      background: var(--color-bg);
+      color: var(--color-text);
+      cursor: pointer;
+      text-align: center;
+      border-radius: 2px;
+    }
+    .market-btn:hover {
+      background: var(--color-bg-alt);
+    }
+    .market-btn.active {
+      background: var(--color-primary);
+      color: #fff;
+      border-color: var(--color-primary);
+    }
+  </style>
+</head>
+<body>
+
+  <nav>
+    <a href="../../site/index.html">Home</a>
+    <a href="../drawdown-recovery/index.html">Drawdown & Recovery</a>
+    <a href="../volatility/index.html">Volatility</a>
+    <a href="../order-book/index.html">Order Book</a>
+    <a href="../leverage-liquidation/index.html">Leverage & Liquidation</a>
+    <a href="../yield-curve/index.html">Yield Curve</a>
+    <a href="../bond-duration/index.html">Bond Duration</a>
+    <a href="../options-payoff/index.html">Option Payoff</a>
+    <a href="../put-call-parity/index.html">Put-Call Parity</a>
+    <a href="../dca-vs-lump-sum/index.html">DCA vs Lump Sum</a>
+    <a href="../../docs/methods.html">Methods</a>
+    <a href="../../docs/sources.html">Sources</a>
+  </nav>
+
+  <h1 id="lab-title">Order Book Dynamics</h1>
+  <p id="lab-intro">Explore real order book data from Coinbase. See how market depth, spread, and slippage work in a liquid market (Bitcoin) versus a thin market (Shiba Inu). Simulate market buy orders of varying size.</p>
+
+  <div class="lab-layout">
+    <div class="lab-controls" id="controls"></div>
+    <div class="lab-visuals" id="visuals">
+      <div class="readout" id="readout"></div>
+      <div class="chart-container">
+        <canvas id="chart-depth" style="width:100%;height:300px;"></canvas>
+      </div>
+      <div class="chart-container">
+        <canvas id="chart-slippage" style="width:100%;height:300px;"></canvas>
+      </div>
+      <p class="simplification-note" id="simplification-note">
+        Order book snapshot from Coinbase (level 2, top 50 levels each side). Real order books are dynamic and change continuously. This snapshot represents a single moment. Hidden orders (iceberg orders) and order book spoofing are not reflected.
+      </p>
+    </div>
+  </div>
+
+  <div id="quiz-container"></div>
+
+  <script>
+// === Shared modules (inlined at build time) ===
+// --- jargon-toggle.js ---
+/**
+ * Terminology mode selector.
+ *
+ * Manages a persistent 3-way choice between:
+ * - "layperson" (plain English for beginners)
+ * - "tradfi" (traditional finance terminology)
+ * - "defi" (crypto-native terminology and framing)
+ *
+ * All text-rendering code uses t() to pick the right version.
+ * Components register listeners via onModeChange() to re-render
+ * when the user switches modes.
+ *
+ * Default mode is "layperson" -- new users see plain English first,
+ * then switch to technical terms after building intuition.
+ *
+ * Text fields accept:
+ * - Plain strings (returned as-is)
+ * - {layperson, tradfi, defi} objects (new 3-key format)
+ * - {jargon, plain} objects (legacy 2-key format, backward compatible)
+ */
+
+const STORAGE_KEY = "mechanism-labs-jargon-mode";
+const VALID_MODES = ["layperson", "tradfi", "defi"];
+const MIGRATION = { plain: "layperson", jargon: "tradfi" };
+const FALLBACK_KEYS = { layperson: "plain", tradfi: "jargon", defi: "jargon" };
+
+let storageAvailable = true;
+try {
+  localStorage.setItem("__test__", "1");
+  localStorage.removeItem("__test__");
+} catch (e) {
+  storageAvailable = false;
+}
+
+// Read stored mode, migrate old values, validate
+let raw = storageAvailable ? localStorage.getItem(STORAGE_KEY) : null;
+if (raw && MIGRATION[raw]) raw = MIGRATION[raw];
+if (!VALID_MODES.includes(raw)) raw = "layperson";
+let currentMode = raw;
+
+// Persist migrated value
+if (storageAvailable) {
+  localStorage.setItem(STORAGE_KEY, currentMode);
+}
+
+const listeners = [];
+
+function getMode() {
+  return currentMode;
+}
+
+function setMode(mode) {
+  if (!VALID_MODES.includes(mode)) return;
+  currentMode = mode;
+  if (storageAvailable) {
+    localStorage.setItem(STORAGE_KEY, mode);
+  }
+  for (const fn of listeners) fn(mode);
+}
+
+function onModeChange(fn) {
+  listeners.push(fn);
+}
+
+/**
+ * Pick the right text for the current mode.
+ *
+ * Accepts either:
+ * - A plain string (returned as-is)
+ * - An object with mode keys: {layperson, tradfi, defi}
+ * - Legacy format: {jargon, plain} (auto-mapped)
+ *
+ * @param {string|object} pair
+ * @returns {string}
+ */
+function t(pair) {
+  if (typeof pair === "string") return pair;
+  if (pair && typeof pair === "object") {
+    // Direct match for current mode
+    if (pair[currentMode] !== undefined) return pair[currentMode];
+    // Backward compat: map new mode names to old keys
+    const fallbackKey = FALLBACK_KEYS[currentMode];
+    if (fallbackKey && pair[fallbackKey] !== undefined) return pair[fallbackKey];
+    // Last resort
+    return pair.jargon || pair.tradfi || "";
+  }
+  return "";
+}
+
+/**
+ * Create the mode selector element for insertion into nav.
+ * Returns a segmented control with 3 radio-style buttons.
+ * @returns {HTMLFieldSetElement}
+ */
+function createModeSelector() {
+  const container = document.createElement("fieldset");
+  container.className = "mode-selector";
+  container.setAttribute("role", "radiogroup");
+  container.setAttribute("aria-label", "Terminology mode");
+
+  const modes = [
+    { value: "layperson", label: "Beginner" },
+    { value: "tradfi", label: "TradFi" },
+    { value: "defi", label: "DeFi" }
+  ];
+
+  const buttons = [];
+  for (const m of modes) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "mode-option" + (currentMode === m.value ? " active" : "");
+    btn.textContent = m.label;
+    btn.setAttribute("role", "radio");
+    btn.setAttribute("aria-checked", currentMode === m.value ? "true" : "false");
+    btn.addEventListener("click", () => setMode(m.value));
+    buttons.push(btn);
+    container.appendChild(btn);
+  }
+
+  onModeChange((mode) => {
+    buttons.forEach((btn, i) => {
+      const isActive = modes[i].value === mode;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-checked", isActive ? "true" : "false");
+    });
+  });
+
+  return container;
+}
+
+// Backward-compatible alias
+const createToggleButton = createModeSelector;
+
+// --- chart.js ---
+/**
+ * Minimal chart rendering using Canvas 2D.
+ *
+ * Design principles (per Cairo, "The Truthful Art"):
+ * - Minimal ink. No gridlines unless they aid reading.
+ * - Explicit axis labels. No ambiguity about units.
+ * - No decorative elements. Every pixel encodes data or aids interpretation.
+ * - Annotations (thresholds, markers) must be visually distinct from data.
+ */
+
+const COLORS = {
+  primary: "#2563eb",
+  secondary: "#dc2626",
+  tertiary: "#059669",
+  annotation: "#9333ea",
+  axis: "#374151",
+  grid: "#e5e7eb",
+  text: "#111827",
+  lightText: "#6b7280",
+  background: "#ffffff",
+  danger: "#dc2626",
+  warning: "#d97706",
+  zero: "#9ca3af",
+};
+
+const DEFAULTS = {
+  paddingTop: 20,
+  paddingRight: 20,
+  paddingBottom: 50,
+  paddingLeft: 65,
+  fontSize: 12,
+  tickLength: 5,
+  lineWidth: 2,
+};
+
+/**
+ * Create a chart instance bound to a canvas element.
+ *
+ * @param {HTMLCanvasElement} canvas - Target canvas element
+ * @param {object} opts - Configuration overrides
+ * @returns {object} Chart API
+ */
+function createChart(canvas, opts = {}) {
+  const ctx = canvas.getContext("2d");
+  const config = { ...DEFAULTS, ...opts };
+
+  // Handle high-DPI displays
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+
+  const width = rect.width;
+  const height = rect.height;
+  const plotLeft = config.paddingLeft;
+  const plotRight = width - config.paddingRight;
+  const plotTop = config.paddingTop;
+  const plotBottom = height - config.paddingBottom;
+  const plotWidth = plotRight - plotLeft;
+  const plotHeight = plotBottom - plotTop;
+
+  let xMin, xMax, yMin, yMax;
+
+  function setRange(xRange, yRange) {
+    [xMin, xMax] = xRange;
+    [yMin, yMax] = yRange;
+  }
+
+  function toPixelX(val) {
+    return plotLeft + ((val - xMin) / (xMax - xMin)) * plotWidth;
+  }
+
+  function toPixelY(val) {
+    return plotBottom - ((val - yMin) / (yMax - yMin)) * plotHeight;
+  }
+
+  function clear() {
+    ctx.clearRect(0, 0, width, height);
+  }
+
+  function drawAxes(xLabel, yLabel, xTicks, yTicks) {
+    ctx.strokeStyle = COLORS.axis;
+    ctx.lineWidth = 1;
+    ctx.font = `${config.fontSize}px monospace`;
+    ctx.fillStyle = COLORS.text;
+
+    // X axis
+    ctx.beginPath();
+    ctx.moveTo(plotLeft, plotBottom);
+    ctx.lineTo(plotRight, plotBottom);
+    ctx.stroke();
+
+    // Y axis
+    ctx.beginPath();
+    ctx.moveTo(plotLeft, plotTop);
+    ctx.lineTo(plotLeft, plotBottom);
+    ctx.stroke();
+
+    // X ticks
+    if (xTicks) {
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (const val of xTicks) {
+        const x = toPixelX(val);
+        if (x < plotLeft || x > plotRight) continue;
+        ctx.beginPath();
+        ctx.moveTo(x, plotBottom);
+        ctx.lineTo(x, plotBottom + config.tickLength);
+        ctx.stroke();
+        ctx.fillText(formatTick(val), x, plotBottom + config.tickLength + 3);
+      }
+    }
+
+    // Y ticks
+    if (yTicks) {
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (const val of yTicks) {
+        const y = toPixelY(val);
+        if (y < plotTop || y > plotBottom) continue;
+        ctx.beginPath();
+        ctx.moveTo(plotLeft - config.tickLength, y);
+        ctx.lineTo(plotLeft, y);
+        ctx.stroke();
+        ctx.fillText(formatTick(val), plotLeft - config.tickLength - 3, y);
+      }
+    }
+
+    // X label
+    if (xLabel) {
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = COLORS.lightText;
+      ctx.fillText(xLabel, plotLeft + plotWidth / 2, height - 12);
+    }
+
+    // Y label
+    if (yLabel) {
+      ctx.save();
+      ctx.translate(14, plotTop + plotHeight / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = COLORS.lightText;
+      ctx.fillText(yLabel, 0, 0);
+      ctx.restore();
+    }
+
+    ctx.fillStyle = COLORS.text;
+  }
+
+  function drawLine(xData, yData, color = COLORS.primary, lineWidth = config.lineWidth) {
+    if (xData.length === 0) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.beginPath();
+    ctx.moveTo(toPixelX(xData[0]), toPixelY(yData[0]));
+    for (let i = 1; i < xData.length; i++) {
+      ctx.lineTo(toPixelX(xData[i]), toPixelY(yData[i]));
+    }
+    ctx.stroke();
+  }
+
+  function drawHorizontalLine(yVal, color = COLORS.zero, dashed = false) {
+    const y = toPixelY(yVal);
+    if (y < plotTop || y > plotBottom) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    if (dashed) ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(plotLeft, y);
+    ctx.lineTo(plotRight, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function drawVerticalLine(xVal, color = COLORS.annotation, dashed = true) {
+    const x = toPixelX(xVal);
+    if (x < plotLeft || x > plotRight) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    if (dashed) ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(x, plotTop);
+    ctx.lineTo(x, plotBottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function drawMarker(xVal, yVal, color = COLORS.danger, radius = 5) {
+    const x = toPixelX(xVal);
+    const y = toPixelY(yVal);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+
+  function drawAnnotation(xVal, yVal, text, color = COLORS.annotation) {
+    const x = toPixelX(xVal);
+    const y = toPixelY(yVal);
+    ctx.font = `${config.fontSize}px monospace`;
+    ctx.fillStyle = color;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(text, x + 6, y - 4);
+  }
+
+  function drawArea(xData, yData, baselineY, color = COLORS.primary, opacity = 0.1) {
+    if (xData.length === 0) return;
+    ctx.fillStyle = color;
+    ctx.globalAlpha = opacity;
+    ctx.beginPath();
+    ctx.moveTo(toPixelX(xData[0]), toPixelY(baselineY));
+    for (let i = 0; i < xData.length; i++) {
+      ctx.lineTo(toPixelX(xData[i]), toPixelY(yData[i]));
+    }
+    ctx.lineTo(toPixelX(xData[xData.length - 1]), toPixelY(baselineY));
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  return {
+    setRange,
+    clear,
+    drawAxes,
+    drawLine,
+    drawHorizontalLine,
+    drawVerticalLine,
+    drawMarker,
+    drawAnnotation,
+    drawArea,
+    toPixelX,
+    toPixelY,
+    colors: COLORS,
+    plotBounds: { left: plotLeft, right: plotRight, top: plotTop, bottom: plotBottom },
+  };
+}
+
+/**
+ * Generate evenly spaced tick values.
+ *
+ * @param {number} min - Range minimum
+ * @param {number} max - Range maximum
+ * @param {number} count - Approximate number of ticks
+ * @returns {number[]} Tick values
+ */
+function autoTicks(min, max, count = 5) {
+  const range = max - min;
+  if (range === 0) return [min];
+  const rawStep = range / count;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const residual = rawStep / magnitude;
+
+  let step;
+  if (residual <= 1.5) step = magnitude;
+  else if (residual <= 3.5) step = 2 * magnitude;
+  else if (residual <= 7.5) step = 5 * magnitude;
+  else step = 10 * magnitude;
+
+  const ticks = [];
+  let tick = Math.ceil(min / step) * step;
+  while (tick <= max) {
+    ticks.push(tick);
+    tick += step;
+  }
+  return ticks;
+}
+
+function formatTick(val) {
+  if (Math.abs(val) >= 1000) return val.toLocaleString(undefined, { maximumFractionDigits: 0 });
+  if (Math.abs(val) >= 1) return val.toFixed(1);
+  if (Math.abs(val) >= 0.01) return val.toFixed(2);
+  return val.toFixed(4);
+}
+
+// --- slider.js ---
+/**
+ * Slider input component.
+ *
+ * Creates a labeled range slider with live value display.
+ * Designed for mechanism exploration: every slider change
+ * must trigger a visible chart update.
+ *
+ * Labels accept either plain strings or {jargon, plain} objects
+ * for the jargon toggle feature.
+ */
+
+/**
+ * Create a slider control with label and value display.
+ *
+ * @param {object} opts
+ * @param {string} opts.id - Unique ID for the slider
+ * @param {string|{jargon: string, plain: string}} opts.label - Display label
+ * @param {number} opts.min - Minimum value
+ * @param {number} opts.max - Maximum value
+ * @param {number} opts.step - Step size
+ * @param {number} opts.value - Initial value
+ * @param {string} opts.unit - Unit suffix (e.g., "%", "x", "$")
+ * @param {function} opts.format - Custom format function for display value
+ * @param {function} opts.onChange - Callback(newValue) on change
+ * @returns {HTMLElement} Container element
+ */
+function createSlider(opts) {
+  const {
+    id,
+    label,
+    min,
+    max,
+    step,
+    value,
+    unit = "",
+    format = null,
+    onChange = null,
+  } = opts;
+
+  const container = document.createElement("div");
+  container.className = "slider-control";
+
+  const labelRow = document.createElement("div");
+  labelRow.className = "slider-label-row";
+
+  const labelEl = document.createElement("label");
+  labelEl.htmlFor = id;
+  labelEl.textContent = t(label);
+
+  const valueEl = document.createElement("span");
+  valueEl.className = "slider-value";
+  valueEl.id = `${id}-value`;
+
+  labelRow.appendChild(labelEl);
+  labelRow.appendChild(valueEl);
+
+  const input = document.createElement("input");
+  input.type = "range";
+  input.id = id;
+  input.min = min;
+  input.max = max;
+  input.step = step;
+  input.value = value;
+
+  function updateDisplay(val) {
+    const numVal = parseFloat(val);
+    if (format) {
+      valueEl.textContent = format(numVal);
+    } else {
+      valueEl.textContent = numVal + unit;
+    }
+  }
+
+  updateDisplay(value);
+
+  input.addEventListener("input", (e) => {
+    const val = parseFloat(e.target.value);
+    updateDisplay(val);
+    if (onChange) onChange(val);
+  });
+
+  // Re-render label when jargon mode changes
+  onModeChange(() => {
+    labelEl.textContent = t(label);
+  });
+
+  container.appendChild(labelRow);
+  container.appendChild(input);
+
+  // Expose API for programmatic access
+  container.getValue = () => parseFloat(input.value);
+  container.setValue = (v) => {
+    input.value = v;
+    updateDisplay(v);
+  };
+
+  return container;
+}
+
+/**
+ * Create a group of sliders in a panel.
+ *
+ * @param {string|{jargon: string, plain: string}} title - Panel title
+ * @param {object[]} sliderConfigs - Array of slider option objects
+ * @param {function} onAnyChange - Callback when any slider changes
+ * @returns {{element: HTMLElement, getValues: function}}
+ */
+function createSliderPanel(title, sliderConfigs, onAnyChange = null) {
+  const panel = document.createElement("div");
+  panel.className = "slider-panel";
+
+  if (title) {
+    const heading = document.createElement("h3");
+    heading.textContent = t(title);
+    panel.appendChild(heading);
+
+    onModeChange(() => {
+      heading.textContent = t(title);
+    });
+  }
+
+  const sliders = {};
+
+  for (const config of sliderConfigs) {
+    const slider = createSlider({
+      ...config,
+      onChange: (val) => {
+        if (config.onChange) config.onChange(val);
+        if (onAnyChange) onAnyChange(getValues());
+      },
+    });
+    sliders[config.id] = slider;
+    panel.appendChild(slider);
+  }
+
+  function getValues() {
+    const vals = {};
+    for (const [id, slider] of Object.entries(sliders)) {
+      vals[id] = slider.getValue();
+    }
+    return vals;
+  }
+
+  return { element: panel, getValues, sliders };
+}
+
+// --- quiz.js ---
+/**
+ * Quiz engine.
+ *
+ * Design rules (per "Make It Stick"):
+ * - Predict-then-reveal format preferred.
+ * - Every wrong answer gets a mechanistic explanation.
+ * - Questions test understanding of mechanisms, not recall.
+ * - Each question maps to a specific misconception.
+ *
+ * No scoring, no gamification, no streaks.
+ *
+ * All text fields accept either plain strings or {jargon, plain}
+ * objects for the jargon toggle feature.
+ */
+
+/**
+ * Quiz question specification.
+ * @typedef {object} QuizQuestion
+ * @property {string} id - Unique question ID
+ * @property {string|{jargon: string, plain: string}} question - The question text
+ * @property {string|{jargon: string, plain: string}} misconception - The specific misconception this question targets
+ * @property {Array<{label: string|{jargon: string, plain: string}, value: string}>} options - Answer choices
+ * @property {string} correctValue - The correct answer's value
+ * @property {string|{jargon: string, plain: string}} explanation - Why the correct answer is correct (mechanism)
+ * @property {Object<string, string|{jargon: string, plain: string}>} wrongExplanations - Per-option explanations for wrong answers
+ */
+
+/**
+ * Create a quiz section.
+ *
+ * @param {string|{jargon: string, plain: string}} title - Quiz section title
+ * @param {QuizQuestion[]} questions - Array of question specs
+ * @returns {HTMLElement} Quiz container element
+ */
+function createQuiz(title, questions) {
+  const container = document.createElement("div");
+  container.className = "quiz-section";
+
+  const heading = document.createElement("h2");
+  heading.textContent = t(title);
+  container.appendChild(heading);
+
+  const intro = document.createElement("p");
+  intro.className = "quiz-intro";
+  intro.textContent = "Answer each question before revealing the result. The goal is to test your prediction, not your memory.";
+  container.appendChild(intro);
+
+  for (const q of questions) {
+    container.appendChild(createQuestionElement(q));
+  }
+
+  onModeChange(() => {
+    heading.textContent = t(title);
+  });
+
+  return container;
+}
+
+/**
+ * Create a single question element.
+ *
+ * @param {QuizQuestion} q - Question specification
+ * @returns {HTMLElement} Question element
+ */
+function createQuestionElement(q) {
+  const questionDiv = document.createElement("div");
+  questionDiv.className = "quiz-question";
+  questionDiv.id = `quiz-${q.id}`;
+
+  // Misconception target
+  const misconceptionTag = document.createElement("div");
+  misconceptionTag.className = "quiz-misconception-tag";
+  misconceptionTag.textContent = `Tests: ${t(q.misconception)}`;
+
+  // Question text
+  const questionText = document.createElement("p");
+  questionText.className = "quiz-question-text";
+  questionText.textContent = t(q.question);
+
+  // Options
+  const optionsDiv = document.createElement("div");
+  optionsDiv.className = "quiz-options";
+
+  let selectedValue = null;
+  let isAnswered = false;
+
+  const optionBtns = [];
+  for (const opt of q.options) {
+    const btn = document.createElement("button");
+    btn.className = "quiz-option";
+    btn.textContent = t(opt.label);
+    btn.dataset.value = opt.value;
+
+    btn.addEventListener("click", () => {
+      // Deselect previous
+      optionsDiv.querySelectorAll(".quiz-option").forEach((b) => {
+        b.classList.remove("selected");
+      });
+      btn.classList.add("selected");
+      selectedValue = opt.value;
+      submitBtn.disabled = false;
+    });
+
+    optionBtns.push(btn);
+    optionsDiv.appendChild(btn);
+  }
+
+  // Submit button
+  const submitBtn = document.createElement("button");
+  submitBtn.className = "quiz-submit";
+  submitBtn.textContent = "Check answer";
+  submitBtn.disabled = true;
+
+  // Feedback area
+  const feedbackDiv = document.createElement("div");
+  feedbackDiv.className = "quiz-feedback";
+  feedbackDiv.style.display = "none";
+
+  function renderFeedback() {
+    if (!isAnswered) return;
+
+    const isCorrect = selectedValue === q.correctValue;
+    feedbackDiv.className = `quiz-feedback ${isCorrect ? "correct" : "incorrect"}`;
+
+    if (isCorrect) {
+      feedbackDiv.innerHTML = `
+        <div class="feedback-header">Correct.</div>
+        <div class="feedback-explanation">${t(q.explanation)}</div>
+      `;
+    } else {
+      const wrongExp = t(q.wrongExplanations[selectedValue]) || "This answer reflects a common misunderstanding of the mechanism.";
+      const correctLabel = t(q.options.find((o) => o.value === q.correctValue).label);
+      feedbackDiv.innerHTML = `
+        <div class="feedback-header">Incorrect.</div>
+        <div class="feedback-wrong-reason">${wrongExp}</div>
+        <div class="feedback-correct">The correct answer: ${correctLabel}</div>
+        <div class="feedback-explanation">${t(q.explanation)}</div>
+      `;
+    }
+  }
+
+  submitBtn.addEventListener("click", () => {
+    if (!selectedValue) return;
+
+    isAnswered = true;
+    feedbackDiv.style.display = "block";
+    renderFeedback();
+
+    // Disable further interaction
+    submitBtn.disabled = true;
+    optionsDiv.querySelectorAll(".quiz-option").forEach((b) => {
+      b.disabled = true;
+      if (b.dataset.value === q.correctValue) {
+        b.classList.add("correct-answer");
+      }
+    });
+  });
+
+  // Re-render text when jargon mode changes
+  onModeChange(() => {
+    misconceptionTag.textContent = `Tests: ${t(q.misconception)}`;
+    questionText.textContent = t(q.question);
+    optionBtns.forEach((btn, i) => {
+      btn.textContent = t(q.options[i].label);
+    });
+    renderFeedback();
+  });
+
+  questionDiv.appendChild(misconceptionTag);
+  questionDiv.appendChild(questionText);
+  questionDiv.appendChild(optionsDiv);
+  questionDiv.appendChild(submitBtn);
+  questionDiv.appendChild(feedbackDiv);
+
+  return questionDiv;
+}
+
+/**
+ * Create a prediction quiz: learner predicts an outcome,
+ * then the visualization reveals the actual result.
+ *
+ * @param {object} opts
+ * @param {string} opts.id - Unique ID
+ * @param {string|{jargon: string, plain: string}} opts.prompt - What the learner should predict
+ * @param {Array<{label: string|{jargon: string, plain: string}, value: string}>} opts.options - Prediction choices
+ * @param {function} opts.onPredict - Callback(selectedValue) when prediction is made
+ * @param {string|{jargon: string, plain: string}} opts.misconception - What misconception this tests
+ * @returns {{element: HTMLElement, reveal: function(correctValue: string, explanation: string|{jargon: string, plain: string})}}
+ */
+function createPredictionQuiz(opts) {
+  const { id, prompt, options, onPredict, misconception } = opts;
+
+  const container = document.createElement("div");
+  container.className = "quiz-prediction";
+  container.id = `predict-${id}`;
+
+  const promptEl = document.createElement("p");
+  promptEl.className = "prediction-prompt";
+  promptEl.textContent = t(prompt);
+  container.appendChild(promptEl);
+
+  const optionsDiv = document.createElement("div");
+  optionsDiv.className = "quiz-options";
+
+  let selectedValue = null;
+  let revealData = null;
+
+  const optionBtns = [];
+  for (const opt of options) {
+    const btn = document.createElement("button");
+    btn.className = "quiz-option";
+    btn.textContent = t(opt.label);
+    btn.dataset.value = opt.value;
+
+    btn.addEventListener("click", () => {
+      optionsDiv.querySelectorAll(".quiz-option").forEach((b) => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      selectedValue = opt.value;
+      confirmBtn.disabled = false;
+    });
+
+    optionBtns.push(btn);
+    optionsDiv.appendChild(btn);
+  }
+
+  const confirmBtn = document.createElement("button");
+  confirmBtn.className = "quiz-submit";
+  confirmBtn.textContent = "Lock in prediction";
+  confirmBtn.disabled = true;
+
+  const feedbackDiv = document.createElement("div");
+  feedbackDiv.className = "quiz-feedback";
+  feedbackDiv.style.display = "none";
+
+  function renderRevealFeedback() {
+    if (!revealData) return;
+    const { correctValue, explanation } = revealData;
+    const isCorrect = selectedValue === correctValue;
+    feedbackDiv.className = `quiz-feedback ${isCorrect ? "correct" : "incorrect"}`;
+
+    if (isCorrect) {
+      feedbackDiv.innerHTML = `
+        <div class="feedback-header">Your prediction was correct.</div>
+        <div class="feedback-explanation">${t(explanation)}</div>
+      `;
+    } else {
+      feedbackDiv.innerHTML = `
+        <div class="feedback-header">Your prediction was wrong.</div>
+        <div class="feedback-explanation">${t(explanation)}</div>
+        <div class="feedback-misconception">This question targets: ${t(misconception)}</div>
+      `;
+    }
+  }
+
+  confirmBtn.addEventListener("click", () => {
+    if (!selectedValue) return;
+    confirmBtn.disabled = true;
+    optionsDiv.querySelectorAll(".quiz-option").forEach((b) => { b.disabled = true; });
+    if (onPredict) onPredict(selectedValue);
+  });
+
+  container.appendChild(optionsDiv);
+  container.appendChild(confirmBtn);
+  container.appendChild(feedbackDiv);
+
+  // Re-render text when jargon mode changes
+  onModeChange(() => {
+    promptEl.textContent = t(prompt);
+    optionBtns.forEach((btn, i) => {
+      btn.textContent = t(options[i].label);
+    });
+    renderRevealFeedback();
+  });
+
+  function reveal(correctValue, explanation) {
+    revealData = { correctValue, explanation };
+    feedbackDiv.style.display = "block";
+    renderRevealFeedback();
+
+    optionsDiv.querySelectorAll(".quiz-option").forEach((b) => {
+      if (b.dataset.value === correctValue) b.classList.add("correct-answer");
+    });
+  }
+
+  return { element: container, reveal };
+}
+
+// === Lab code ===
+
+
+
+
+// --- Embedded order book data (Coinbase L2 snapshot) ---
+    const ORDER_BOOK_DATA = {"BTC-USD":{"label":"Bitcoin (liquid)","bids":[{"price":60417.48,"size":0.00922},{"price":60416.72,"size":0.00494468},{"price":60415.38,"size":0.00165225},{"price":60412.88,"size":0.04226811},{"price":60404.94,"size":0.03026046},{"price":60399.84,"size":0.00187715},{"price":60394.88,"size":0.16557693},{"price":60392.29,"size":1.9e-07},{"price":60388.8,"size":1.9e-05},{"price":60387.77,"size":0.16559643},{"price":60381.5,"size":0.16561363},{"price":60378.42,"size":0.001},{"price":60377.41,"size":0.0827},{"price":60376.28,"size":0.16562795},{"price":60371.41,"size":1.9e-07},{"price":60366.53,"size":0.00033039},{"price":60363.31,"size":2.98194337},{"price":60361.2,"size":1.9e-05},{"price":60360.0,"size":0.003304},{"price":60359.43,"size":0.0391532},{"price":60357.18,"size":0.00165514},{"price":60352.6,"size":0.18152388},{"price":60352.59,"size":0.82846473},{"price":60351.51,"size":0.1312},{"price":60351.03,"size":2.98255034},{"price":60350.11,"size":1.9e-07},{"price":60350.0,"size":0.00032742},{"price":60349.75,"size":0.05958767},{"price":60345.02,"size":0.1312},{"price":60343.89,"size":0.05958767},{"price":60342.84,"size":0.701451},{"price":60339.12,"size":0.05958767},{"price":60339.11,"size":2.98313954},{"price":60336.76,"size":0.1312},{"price":60334.05,"size":0.04217652},{"price":60333.6,"size":1.9e-05},{"price":60331.92,"size":0.01054413},{"price":60331.24,"size":0.05958767},{"price":60330.7,"size":0.1312},{"price":60328.56,"size":0.33151789},{"price":60328.38,"size":2e-07},{"price":60327.11,"size":2.2920341},{"price":60327.1,"size":2.98373348},{"price":60325.8,"size":0.02108826},{"price":60323.36,"size":0.05958767},{"price":60321.67,"size":3.553411},{"price":60321.14,"size":0.002148},{"price":60320.66,"size":0.1312},{"price":60317.75,"size":0.16578866},{"price":60315.48,"size":0.05958767}],"asks":[{"price":60432.14,"size":0.00033039},{"price":60442.1,"size":0.00165212},{"price":60449.55,"size":0.00880996},{"price":60466.52,"size":0.04243039},{"price":60466.61,"size":0.00104758},{"price":60468.6,"size":0.03309767},{"price":60468.83,"size":0.01345072},{"price":60469.0,"size":1.0},{"price":60474.51,"size":0.00165508},{"price":60480.99,"size":0.1312},{"price":60482.25,"size":0.33080935},{"price":60482.26,"size":0.82668871},{"price":60486.12,"size":0.00033039},{"price":60490.35,"size":0.1312},{"price":60497.1,"size":0.1312},{"price":60498.31,"size":0.0001},{"price":60499.2,"size":1.9e-05},{"price":60499.46,"size":2.97523356},{"price":60504.0,"size":0.1312},{"price":60512.22,"size":2.97460609},{"price":60514.16,"size":0.1312},{"price":60517.33,"size":0.33048386},{"price":60520.5,"size":0.1312},{"price":60520.96,"size":0.02425293},{"price":60524.19,"size":0.01278863},{"price":60526.8,"size":1.9e-05},{"price":60528.41,"size":0.2648096},{"price":60528.42,"size":0.16521166},{"price":60528.83,"size":2.97378998},{"price":60529.8,"size":0.1312},{"price":60531.5,"size":0.02557727},{"price":60531.99,"size":0.25948282},{"price":60532.0,"size":1.0},{"price":60532.44,"size":0.01297214},{"price":60535.85,"size":0.1312},{"price":60538.17,"size":0.02610113},{"price":60540.15,"size":0.01399832},{"price":60540.28,"size":0.05126686},{"price":60541.95,"size":0.1312},{"price":60541.99,"size":2.97314355},{"price":60543.9,"size":0.065636},{"price":60545.15,"size":0.05115453},{"price":60549.07,"size":0.1312},{"price":60550.32,"size":0.03040952},{"price":60552.19,"size":0.003305},{"price":60554.4,"size":1.9e-05},{"price":60555.12,"size":0.1312},{"price":60555.34,"size":2.97248788},{"price":60559.54,"size":0.03851817},{"price":60565.71,"size":0.10230907}],"timestamp":"2026-02-06T00:18:58.938078Z"},"SHIB-USD":{"label":"Shiba Inu (thin)","bids":[{"price":5.24e-06,"size":12750001.0},{"price":5.23e-06,"size":965449083.0},{"price":5.22e-06,"size":7436882503.0},{"price":5.21e-06,"size":545921624.0},{"price":5.2e-06,"size":471746206.0},{"price":5.19e-06,"size":638352672.0},{"price":5.18e-06,"size":3293010793.0},{"price":5.17e-06,"size":2969136904.0},{"price":5.16e-06,"size":64483870.0},{"price":5.15e-06,"size":152784899.0},{"price":5.14e-06,"size":235322325.0},{"price":5.13e-06,"size":513645166.0},{"price":5.12e-06,"size":122733398.0},{"price":5.11e-06,"size":472498957.0},{"price":5.1e-06,"size":1550177635.0},{"price":5.09e-06,"size":19937942461.0},{"price":5.08e-06,"size":247212355.0},{"price":5.07e-06,"size":1510028700.0},{"price":5.06e-06,"size":109616906.0},{"price":5.05e-06,"size":12281501854.0},{"price":5.04e-06,"size":252720000.0},{"price":5.03e-06,"size":3540837790.0},{"price":5.02e-06,"size":3931172917.0},{"price":5.01e-06,"size":2955327034.0},{"price":5e-06,"size":8728636804.0},{"price":4.99e-06,"size":1595600464.0},{"price":4.98e-06,"size":77735644.0},{"price":4.97e-06,"size":167359830.0},{"price":4.96e-06,"size":654735813.0},{"price":4.95e-06,"size":678410255.0},{"price":4.94e-06,"size":915612615.0},{"price":4.92e-06,"size":2546425.0},{"price":4.91e-06,"size":65062070.0},{"price":4.9e-06,"size":1824568179.0},{"price":4.89e-06,"size":86453788.0},{"price":4.88e-06,"size":213402351.0},{"price":4.87e-06,"size":198294470.0},{"price":4.86e-06,"size":4201954.0},{"price":4.85e-06,"size":264007731.0},{"price":4.84e-06,"size":20041743.0},{"price":4.83e-06,"size":5175983.0},{"price":4.82e-06,"size":808982189.0},{"price":4.8e-06,"size":1034045718.0},{"price":4.79e-06,"size":6595246.0},{"price":4.77e-06,"size":28500000.0},{"price":4.76e-06,"size":90535928.0},{"price":4.75e-06,"size":33300997.0},{"price":4.74e-06,"size":3922876.0},{"price":4.73e-06,"size":386100.0},{"price":4.72e-06,"size":3951110.0}],"asks":[{"price":5.25e-06,"size":257250240.0},{"price":5.26e-06,"size":957067883.0},{"price":5.27e-06,"size":209423499.0},{"price":5.28e-06,"size":4916731790.0},{"price":5.29e-06,"size":1450159594.0},{"price":5.3e-06,"size":1169640504.0},{"price":5.31e-06,"size":210028745.0},{"price":5.32e-06,"size":140495119.0},{"price":5.33e-06,"size":616065412.0},{"price":5.34e-06,"size":253593420.0},{"price":5.35e-06,"size":29953352.0},{"price":5.36e-06,"size":63750000.0},{"price":5.37e-06,"size":479119390.0},{"price":5.38e-06,"size":98039776.0},{"price":5.39e-06,"size":1269500327.0},{"price":5.4e-06,"size":5117257719.0},{"price":5.41e-06,"size":6491280185.0},{"price":5.42e-06,"size":64729304.0},{"price":5.43e-06,"size":67617404.0},{"price":5.44e-06,"size":256136343.0},{"price":5.45e-06,"size":120074056.0},{"price":5.46e-06,"size":79663897.0},{"price":5.47e-06,"size":63796656.0},{"price":5.48e-06,"size":64597118.0},{"price":5.49e-06,"size":159805232.0},{"price":5.5e-06,"size":118461938.0},{"price":5.51e-06,"size":5507602335.0},{"price":5.52e-06,"size":65514374.0},{"price":5.53e-06,"size":63796132.0},{"price":5.54e-06,"size":68876556.0},{"price":5.55e-06,"size":158043451.0},{"price":5.56e-06,"size":51927482.0},{"price":5.58e-06,"size":1618828.0},{"price":5.59e-06,"size":433435.0},{"price":5.6e-06,"size":229330271.0},{"price":5.61e-06,"size":10491215.0},{"price":5.62e-06,"size":51554384.0},{"price":5.63e-06,"size":63929911.0},{"price":5.64e-06,"size":4849782.0},{"price":5.65e-06,"size":161793182.0},{"price":5.66e-06,"size":255941620.0},{"price":5.68e-06,"size":421930.0},{"price":5.69e-06,"size":1409147.0},{"price":5.7e-06,"size":179752671.0},{"price":5.71e-06,"size":93420.0},{"price":5.72e-06,"size":332614.0},{"price":5.73e-06,"size":656812.0},{"price":5.74e-06,"size":966500.0},{"price":5.75e-06,"size":121358886.0},{"price":5.76e-06,"size":10492456.0}],"timestamp":"2026-02-06T00:18:59.582243Z"}};
+
+    // --- Content ---
+    const CONTENT = {
+      title: {
+        layperson: "How Buyers and Sellers Line Up (Order Book)",
+        tradfi: "Order Book Dynamics",
+        defi: "Order Book Dynamics: CEX Depth, Spread, and Slippage"
+      },
+      intro: {
+        layperson: "Explore real order book data from Coinbase. See how buyers and sellers line up at different prices, how the gap between buying and selling prices works, and what happens when you place a large buy order in a busy market (Bitcoin) versus a quiet market (Shiba Inu).",
+        tradfi: "Explore real order book data from Coinbase. See how market depth, spread, and slippage work in a liquid market (Bitcoin) versus a thin market (Shiba Inu). Simulate market buy orders of varying size.",
+        defi: "Explore real L2 order book data from Coinbase. Compare depth, spread, and slippage on a liquid CEX pair (BTC-USD) versus a thin altcoin pair (SHIB-USD). On-chain order books (dYdX, Serum) face similar dynamics but with additional MEV and front-running considerations."
+      },
+      simplificationNote: {
+        layperson: "This is a snapshot of the order book from Coinbase at one moment in time. Real order books change constantly as people add and remove their buy and sell orders. Some orders are hidden (iceberg orders) and some fake orders (spoofing) are not shown here.",
+        tradfi: "Order book snapshot from Coinbase (level 2, top 50 levels each side). Real order books are dynamic and change continuously. This snapshot represents a single moment. Hidden orders (iceberg orders) and order book spoofing are not reflected.",
+        defi: "Order book snapshot from Coinbase CEX (L2, top 50 levels each side). Real order books are dynamic and update continuously. On-chain order books (dYdX, Serum) have additional latency and are subject to MEV extraction. Hidden liquidity (iceberg orders) and spoofing are not reflected. AMM liquidity (Uniswap, Curve) is not shown but serves a comparable market-making function."
+      },
+      selectorMarket: {
+        layperson: "Choose a Market",
+        tradfi: "Market",
+        defi: "Trading Pair"
+      },
+      sliderBuySize: {
+        layperson: "How Much to Buy",
+        tradfi: "Market Buy Size",
+        defi: "Market Buy Size"
+      },
+      sliderOrderSizeLabel: {
+        layperson: "Amount to buy",
+        tradfi: "Order size",
+        defi: "Order size"
+      },
+      readoutBestBid: {
+        layperson: "Highest Buy Price",
+        tradfi: "Best Bid",
+        defi: "Best Bid"
+      },
+      readoutBestAsk: {
+        layperson: "Lowest Sell Price",
+        tradfi: "Best Ask",
+        defi: "Best Ask"
+      },
+      readoutSpread: {
+        layperson: "Gap Between Buy and Sell (bps)",
+        tradfi: "Spread (bps)",
+        defi: "Spread (bps)"
+      },
+      readoutAvgPrice: {
+        layperson: "Your Average Buy Price",
+        tradfi: "Your Avg Price",
+        defi: "Avg Execution Price"
+      },
+      readoutSlippage: {
+        layperson: "Extra Cost From Size (bps)",
+        tradfi: "Slippage (bps)",
+        defi: "Slippage (bps)"
+      },
+      chartDepthXAxis: {
+        layperson: "Price",
+        tradfi: "Price",
+        defi: "Price"
+      },
+      chartDepthYLabelBTC: {
+        layperson: "Total Amount Available (BTC)",
+        tradfi: "Cumulative Size (BTC)",
+        defi: "Cumulative Depth (BTC)"
+      },
+      chartDepthYLabelToken: {
+        layperson: "Total Amount Available (tokens)",
+        tradfi: "Cumulative Size (tokens)",
+        defi: "Cumulative Depth (tokens)"
+      },
+      chartSlippageYAxis: {
+        layperson: "Extra Cost (bps)",
+        tradfi: "Slippage (bps)",
+        defi: "Slippage (bps)"
+      },
+      chartSlippageXLabelBTC: {
+        layperson: "Amount to Buy (BTC)",
+        tradfi: "Order Size (BTC)",
+        defi: "Order Size (BTC)"
+      },
+      chartSlippageXLabelToken: {
+        layperson: "Amount to Buy (M SHIB)",
+        tradfi: "Order Size (M SHIB)",
+        defi: "Order Size (M SHIB)"
+      },
+      annotation10bps: {
+        layperson: "10 bps",
+        tradfi: "10 bps",
+        defi: "10 bps"
+      },
+      annotation50bps: {
+        layperson: "50 bps",
+        tradfi: "50 bps",
+        defi: "50 bps"
+      },
+      quizTitle: {
+        layperson: "Check Your Understanding",
+        tradfi: "Check Your Understanding",
+        defi: "Check Your Understanding"
+      },
+      quiz1Question: {
+        layperson: "Bitcoin's highest buy price is $60,417 and lowest sell price is $60,432. The gap is $15. Why does this gap exist?",
+        tradfi: "Bitcoin's best bid is $60,417 and best ask is $60,432. The spread is $15. Why does the spread exist?",
+        defi: "BTC-USD best bid is $60,417 and best ask is $60,432. The spread is $15. Why does this spread exist on a CEX order book?"
+      },
+      quiz1Misconception: {
+        layperson: "People think the gap between buy and sell prices is an arbitrary fee rather than reflecting real risks",
+        tradfi: "People think spread is an arbitrary fee rather than reflecting uncertainty and inventory risk",
+        defi: "People think spread is an arbitrary fee rather than reflecting inventory risk and adverse selection"
+      },
+      quiz1OptionFee: {
+        layperson: "The people providing buy/sell prices charge a fee for being available",
+        tradfi: "Market makers charge a fee for providing liquidity",
+        defi: "Market makers charge a fee for providing liquidity on the CEX"
+      },
+      quiz1OptionRisk: {
+        layperson: "The people providing prices are compensated for the risk of holding the asset and trading against better-informed buyers/sellers",
+        tradfi: "Market makers compensate for the risk of holding inventory and adverse selection",
+        defi: "Market makers compensate for inventory risk and adverse selection (informed flow, MEV on-chain)"
+      },
+      quiz1OptionExchange: {
+        layperson: "The exchange sets the minimum gap",
+        tradfi: "The exchange sets the minimum spread",
+        defi: "The exchange or protocol sets the minimum spread"
+      },
+      quiz1OptionTraders: {
+        layperson: "There are not enough buyers and sellers",
+        tradfi: "There are not enough traders",
+        defi: "There is not enough liquidity on this venue"
+      },
+      quiz1Explanation: {
+        layperson: "The gap between buy and sell prices compensates the people who provide those prices for two risks: the risk that the asset price moves against them while they hold it, and the risk of trading against someone who knows more than they do. In busy markets like BTC-USD, competition among these providers squeezes the gap smaller. In quieter markets, these risks are higher, so the gap is wider.",
+        tradfi: "The bid-ask spread compensates market makers for two risks: inventory risk (holding an asset whose price may move against them) and adverse selection (trading against better-informed counterparties). In liquid markets like BTC-USD, competition among market makers compresses the spread. In thin markets, these risks are higher, so spreads are wider.",
+        defi: "The bid-ask spread compensates market makers for inventory risk and adverse selection. On CEXs like Coinbase, competition compresses BTC-USD spreads to single-digit bps. On on-chain order books (dYdX, Serum), spreads are typically wider due to gas costs, oracle latency, and MEV risk. AMMs like Uniswap replace discrete orders with continuous liquidity curves but face analogous costs through impermanent loss."
+      },
+      quiz1WrongFee: {
+        layperson: "The price providers do earn the gap, but it is not an arbitrary fee. It reflects the genuine costs and risks of making prices available. If the gap were artificially high, competitors would narrow it.",
+        tradfi: "Market makers do earn the spread, but it is not an arbitrary fee. It reflects the genuine costs and risks of providing liquidity. If the spread were artificially high, competitors would narrow it.",
+        defi: "Market makers do earn the spread, but it is not an arbitrary fee. It reflects genuine inventory risk and adverse selection costs. On competitive CEX pairs, spreads compress to near-zero. On-chain, additional MEV and gas costs widen effective spreads."
+      },
+      quiz1WrongExchange: {
+        layperson: "Exchanges set minimum price steps (tick sizes), but the gap is determined by how aggressively providers compete to offer prices. Competition drives the gap to reflect actual risk.",
+        tradfi: "Exchanges set minimum tick sizes (price increments), but the spread is determined by market makers' willingness to quote. Competition drives spreads to reflect actual risk.",
+        defi: "Exchanges set minimum tick sizes, but the spread is determined by market maker competition. On-chain order book protocols set their own tick sizes, but spreads are determined by liquidity provision economics, not protocol parameters."
+      },
+      quiz1WrongTraders: {
+        layperson: "While low participation can widen the gap, the gap exists even in the most heavily traded markets. It reflects the fundamental cost of being available to buy or sell immediately.",
+        tradfi: "While low participation can widen spreads, the spread exists even in heavily traded markets. It reflects the fundamental cost of providing immediate liquidity.",
+        defi: "While low liquidity widens spreads, the spread exists even on the deepest CEX pairs. It reflects the fundamental cost of providing immediate liquidity. On AMMs, the equivalent cost is impermanent loss to LPs."
+      },
+      quiz2Question: {
+        layperson: "You want to buy 0.5 BTC with a market order. The lowest sell price is $60,432 with only 0.01 BTC available there. What happens?",
+        tradfi: "You want to buy 0.5 BTC with a market order. The best ask is $60,432 with 0.01 BTC available. What happens?",
+        defi: "You submit a market buy for 0.5 BTC on a CEX. The best ask is $60,432 with 0.01 BTC available at that level. What happens?"
+      },
+      quiz2Misconception: {
+        layperson: "People think their entire order fills at the price they see on screen",
+        tradfi: "People think market orders execute entirely at the displayed price",
+        defi: "People think market orders execute entirely at the top-of-book price"
+      },
+      quiz2OptionBest: {
+        layperson: "You buy all 0.5 BTC at $60,432",
+        tradfi: "You buy all 0.5 BTC at $60,432",
+        defi: "You fill all 0.5 BTC at $60,432"
+      },
+      quiz2OptionWalk: {
+        layperson: "Your order works through the list, buying at higher and higher prices until filled",
+        tradfi: "Your order walks up the book, filling at progressively higher prices",
+        defi: "Your order walks the book, filling at progressively higher price levels"
+      },
+      quiz2OptionReject: {
+        layperson: "The exchange rejects the order as too large",
+        tradfi: "The exchange rejects the order as too large",
+        defi: "The exchange rejects the order for insufficient liquidity"
+      },
+      quiz2OptionRandom: {
+        layperson: "You get a random price",
+        tradfi: "You get a random price",
+        defi: "You get a random fill price"
+      },
+      quiz2Explanation: {
+        layperson: "A market order buys whatever is available starting from the lowest sell price. With only 0.01 BTC at $60,432, you buy 0.01 there, then move to the next price level (slightly higher), and continue until your full 0.5 BTC is filled. Your average price will be higher than the initial sell price. This extra cost is called slippage, and it grows with order size relative to how much is available at each price.",
+        tradfi: "A market order consumes available liquidity starting from the best ask. With only 0.01 BTC at $60,432, you fill 0.01 there, then move to the next ask level at a slightly higher price, and continue until your full 0.5 BTC is filled. Your average execution price will be higher than the best ask. This price impact is called slippage, and it increases with order size relative to available depth.",
+        defi: "A market order consumes available liquidity starting from the best ask. With only 0.01 BTC at the top level, the remaining 0.49 BTC fills at progressively higher price levels. Your average execution price exceeds the best ask. This is slippage, and it scales with order size relative to book depth. On-chain order books face additional slippage from MEV: searchers can front-run your order, extracting value. On AMMs, the equivalent is price impact along the bonding curve."
+      },
+      quiz2WrongBest: {
+        layperson: "Only 0.01 BTC is available at the lowest sell price. The remaining 0.49 BTC must be bought at higher prices. This is why large orders cost more per unit than small ones.",
+        tradfi: "Only 0.01 BTC is available at the best ask. The remaining 0.49 BTC must fill at higher price levels. This is why large orders experience slippage.",
+        defi: "Only 0.01 BTC sits at the best ask. The remaining 0.49 BTC fills at higher price levels. This is slippage. On-chain, MEV extraction can worsen this further."
+      },
+      quiz2WrongReject: {
+        layperson: "Market orders are not rejected for being too large (unless they hit special limits). They fill at whatever prices are available, even if that means buying at much higher prices than expected.",
+        tradfi: "Market orders are not rejected for being 'too large' (unless they exceed position limits). They fill at whatever prices are available in the order book.",
+        defi: "Market orders are not rejected for insufficient liquidity (unless they exceed exchange position limits). They fill at whatever prices are available. On AMMs, the equivalent is unbounded price impact along the curve."
+      },
+      quiz2WrongRandom: {
+        layperson: "Market order prices are not random. Your order works through the list of sell orders in order from cheapest to most expensive. The process is entirely predictable from the order book.",
+        tradfi: "Market order execution is not random. It follows a deterministic process of walking through price levels in order.",
+        defi: "Market order execution is deterministic: it walks through price levels in sequence. On CEXs this is predictable from the book. On-chain, MEV can reorder transactions, but the matching engine itself is deterministic."
+      },
+      quiz3Question: {
+        layperson: "Compare the BTC-USD order book (tight gap, ~$15) with the SHIB-USD order book (wider relative gap). Why is the SHIB gap relatively wider?",
+        tradfi: "Compare the BTC-USD order book (tight spread, ~$15) with the SHIB-USD order book (wider relative spread). Why is the SHIB spread relatively wider?",
+        defi: "Compare BTC-USD (tight spread, ~$15) with SHIB-USD (wider relative spread in bps). Why is the SHIB spread relatively wider on this CEX?"
+      },
+      quiz3Misconception: {
+        layperson: "People confuse the absolute gap in dollars with the relative gap as a percentage, and do not understand what drives how tight the gap is",
+        tradfi: "People confuse absolute and relative spread, and don't understand liquidity determinants",
+        defi: "People confuse absolute and relative spread, and do not understand the liquidity determinants that differ between majors and altcoins"
+      },
+      quiz3OptionPrice: {
+        layperson: "SHIB is cheaper per unit so the gap must be wider",
+        tradfi: "SHIB is cheaper per unit so the spread must be wider",
+        defi: "SHIB has a lower unit price so the spread must be wider"
+      },
+      quiz3OptionVolume: {
+        layperson: "SHIB has less trading activity and fewer people competing to provide prices, so the gap is wider",
+        tradfi: "SHIB has lower trading volume and fewer market makers competing to provide liquidity",
+        defi: "SHIB has lower volume and fewer market makers competing to provide liquidity on this CEX"
+      },
+      quiz3OptionNewer: {
+        layperson: "SHIB is a newer cryptocurrency",
+        tradfi: "SHIB is a newer cryptocurrency",
+        defi: "SHIB is a newer token"
+      },
+      quiz3OptionFees: {
+        layperson: "The exchange charges higher fees for SHIB",
+        tradfi: "The exchange charges higher fees for SHIB",
+        defi: "The exchange charges higher maker/taker fees for SHIB"
+      },
+      quiz3Explanation: {
+        layperson: "How tight the gap is (measured as a percentage of price, in basis points) depends on how much trading activity there is and how many price providers are competing. BTC-USD is one of the most traded crypto pairs globally, attracting many competing providers who squeeze the gap very tight. SHIB-USD has less volume and fewer professional providers, so the gap in basis points is wider to compensate for higher risk and less competition.",
+        tradfi: "Spread width (in relative terms, like basis points) is driven by trading activity and market maker competition. BTC-USD is one of the most liquid crypto pairs globally, attracting many market makers who compete to narrow the spread. SHIB-USD has less volume and fewer professional market makers, so the bid-ask spread in basis points is wider to compensate for higher inventory risk and lower competition.",
+        defi: "Spread width in bps is driven by volume and market maker competition. BTC-USD is the deepest crypto pair globally, with tight CEX spreads and deep on-chain liquidity (Uniswap ETH/BTC pools, dYdX perps). Altcoin pairs like SHIB have thinner books, fewer professional market makers, and wider spreads. On DEXs, thin altcoin pairs suffer even more from impermanent loss and MEV extraction, further discouraging liquidity provision."
+      },
+      quiz3WrongPrice: {
+        layperson: "The absolute price per unit does not matter. What matters is the gap as a percentage of price. A gap of $0.000001 on a $0.000005 asset is a 20% gap, which is enormous.",
+        tradfi: "Absolute price per unit is irrelevant. What matters is the relative spread (spread as a percentage of price). A $0.000001 spread on a $0.000005 asset is a 20% spread, which is enormous.",
+        defi: "Absolute price per unit is irrelevant. Relative spread (in bps) is what matters. A $0.000001 spread on a $0.000005 token is 2000 bps (20%), which is enormous. This is why altcoin trading on both CEXs and DEXs is more expensive in execution terms."
+      },
+      quiz3WrongNewer: {
+        layperson: "SHIB is not necessarily newer. The gap width is driven by trading activity and how many providers compete to offer prices, not by how old the coin is.",
+        tradfi: "SHIB is not necessarily newer. Spread width is driven by trading activity and market maker participation, not by age.",
+        defi: "Token age is not a primary spread determinant. Spread width is driven by volume, market maker participation, and the risk profile of the asset. Even established altcoins have wider spreads than BTC or ETH."
+      },
+      quiz3WrongFees: {
+        layperson: "Coinbase charges similar fees across trading pairs. Exchange fees are not the main reason the gap differs; risk and competition among price providers are.",
+        tradfi: "Coinbase charges similar fee structures across trading pairs. Exchange fees are not the primary driver of bid-ask spreads; market maker risk and competition are.",
+        defi: "Coinbase charges similar maker/taker fees across pairs. Exchange fees are not the primary spread driver. On DEXs, LP fee tiers (e.g., Uniswap 0.05%, 0.3%, 1%) affect effective spread, but even there the dominant factor is TVL and volume, not the fee parameter."
+      }
+    };
+
+    // --- State ---
+    let currentMarket = "BTC-USD";
+
+    // --- Market order simulation ---
+    function simulateMarketBuy(asks, size) {
+      let remaining = size;
+      let totalCost = 0;
+      let levelsConsumed = 0;
+
+      for (const ask of asks) {
+        if (remaining <= 0) break;
+        const fillQty = Math.min(remaining, ask.size);
+        totalCost += fillQty * ask.price;
+        remaining -= fillQty;
+        levelsConsumed++;
+      }
+
+      const filled = size - remaining;
+      const avgPrice = filled > 0 ? totalCost / filled : asks[0].price;
+      return { avgPrice, filled, levelsConsumed, totalCost };
+    }
+
+    // --- Cumulative depth builders ---
+    function buildCumulativeBids(bids) {
+      let cum = 0;
+      return bids.map(b => { cum += b.size; return { price: b.price, cumSize: cum }; });
+    }
+
+    function buildCumulativeAsks(asks) {
+      let cum = 0;
+      return asks.map(a => { cum += a.size; return { price: a.price, cumSize: cum }; });
+    }
+
+    // --- Mode selector ---
+    document.querySelector('nav').appendChild(createModeSelector());
+
+    // --- Controls ---
+    const controlsEl = document.getElementById("controls");
+
+    // Market selector
+    const selectorPanel = document.createElement("div");
+    selectorPanel.className = "slider-panel";
+    const selectorHeading = document.createElement("h3");
+    selectorHeading.textContent = t(CONTENT.selectorMarket);
+    selectorPanel.appendChild(selectorHeading);
+
+    const buttonRow = document.createElement("div");
+    buttonRow.className = "market-buttons";
+
+    const btnBTC = document.createElement("button");
+    btnBTC.className = "market-btn active";
+    btnBTC.textContent = "BTC-USD";
+    btnBTC.dataset.market = "BTC-USD";
+
+    const btnSHIB = document.createElement("button");
+    btnSHIB.className = "market-btn";
+    btnSHIB.textContent = "SHIB-USD";
+    btnSHIB.dataset.market = "SHIB-USD";
+
+    buttonRow.appendChild(btnBTC);
+    buttonRow.appendChild(btnSHIB);
+    selectorPanel.appendChild(buttonRow);
+    controlsEl.appendChild(selectorPanel);
+
+    function setActiveMarketBtn(market) {
+      btnBTC.classList.toggle("active", market === "BTC-USD");
+      btnSHIB.classList.toggle("active", market === "SHIB-USD");
+    }
+
+    // Slider panels (one per market, show/hide)
+    const btcSlider = createSliderPanel(t(CONTENT.sliderBuySize), [
+      {
+        id: "btc-size",
+        label: t(CONTENT.sliderOrderSizeLabel),
+        min: 0.001,
+        max: 1.0,
+        step: 0.001,
+        value: 0.01,
+        format: v => v.toFixed(3) + " BTC"
+      }
+    ], () => update());
+
+    const shibSlider = createSliderPanel(t(CONTENT.sliderBuySize), [
+      {
+        id: "shib-size",
+        label: t(CONTENT.sliderOrderSizeLabel),
+        min: 100000,
+        max: 50000000,
+        step: 100000,
+        value: 1000000,
+        format: v => (v / 1000000).toFixed(1) + "M SHIB"
+      }
+    ], () => update());
+
+    controlsEl.appendChild(btcSlider.element);
+    controlsEl.appendChild(shibSlider.element);
+    shibSlider.element.style.display = "none";
+
+    function switchMarket(market) {
+      currentMarket = market;
+      setActiveMarketBtn(market);
+      if (market === "BTC-USD") {
+        btcSlider.element.style.display = "";
+        shibSlider.element.style.display = "none";
+      } else {
+        btcSlider.element.style.display = "none";
+        shibSlider.element.style.display = "";
+      }
+      update();
+    }
+
+    btnBTC.addEventListener("click", () => switchMarket("BTC-USD"));
+    btnSHIB.addEventListener("click", () => switchMarket("SHIB-USD"));
+
+    function getOrderSize() {
+      if (currentMarket === "BTC-USD") {
+        return btcSlider.getValues()["btc-size"];
+      }
+      return shibSlider.getValues()["shib-size"];
+    }
+
+    // --- Readout ---
+    const readoutEl = document.getElementById("readout");
+
+    function createReadoutItem(label, id) {
+      const item = document.createElement("div");
+      item.className = "readout-item";
+      item.innerHTML = `<div class="readout-label">${label}</div><div class="readout-value" id="${id}">--</div>`;
+      return item;
+    }
+
+    function buildReadouts() {
+      readoutEl.innerHTML = "";
+      readoutEl.appendChild(createReadoutItem(t(CONTENT.readoutBestBid), "ro-best-bid"));
+      readoutEl.appendChild(createReadoutItem(t(CONTENT.readoutBestAsk), "ro-best-ask"));
+      readoutEl.appendChild(createReadoutItem(t(CONTENT.readoutSpread), "ro-spread"));
+      readoutEl.appendChild(createReadoutItem(t(CONTENT.readoutAvgPrice), "ro-avg-price"));
+      readoutEl.appendChild(createReadoutItem(t(CONTENT.readoutSlippage), "ro-slippage"));
+    }
+
+    buildReadouts();
+
+    function formatPrice(price, market) {
+      if (market === "SHIB-USD") {
+        return "$" + price.toFixed(8);
+      }
+      return "$" + price.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function updateReadouts(book, sim) {
+      const bestBid = book.bids[0].price;
+      const bestAsk = book.asks[0].price;
+      const midpoint = (bestBid + bestAsk) / 2;
+      const spreadAbs = bestAsk - bestBid;
+      const spreadBps = (spreadAbs / midpoint) * 10000;
+
+      document.getElementById("ro-best-bid").textContent = formatPrice(bestBid, currentMarket);
+      document.getElementById("ro-best-ask").textContent = formatPrice(bestAsk, currentMarket);
+
+      const spreadEl = document.getElementById("ro-spread");
+      spreadEl.textContent = spreadBps.toFixed(1) + " bps";
+      spreadEl.className = "readout-value" + (spreadBps > 50 ? " danger" : spreadBps > 10 ? " warning" : "");
+
+      document.getElementById("ro-avg-price").textContent = formatPrice(sim.avgPrice, currentMarket);
+
+      const slippageBps = ((sim.avgPrice - bestAsk) / bestAsk) * 10000;
+      const slipEl = document.getElementById("ro-slippage");
+      slipEl.textContent = slippageBps.toFixed(2) + " bps";
+      slipEl.className = "readout-value" + (slippageBps > 50 ? " danger" : slippageBps > 10 ? " warning" : "");
+    }
+
+    // --- Depth chart ---
+    function drawDepthChart(book, orderSize) {
+      const canvas = document.getElementById("chart-depth");
+      const chart = createChart(canvas, { paddingLeft: 75 });
+
+      const cumBids = buildCumulativeBids(book.bids);
+      const cumAsks = buildCumulativeAsks(book.asks);
+
+      const bestBid = book.bids[0].price;
+      const bestAsk = book.asks[0].price;
+      const midpoint = (bestBid + bestAsk) / 2;
+
+      // Determine price range
+      const bidPrices = cumBids.map(b => b.price);
+      const askPrices = cumAsks.map(a => a.price);
+      const minPrice = Math.min(...bidPrices);
+      const maxPrice = Math.max(...askPrices);
+      const priceRange = maxPrice - minPrice;
+      const pricePad = priceRange * 0.02;
+
+      // Determine max cumulative size
+      const maxCumBid = cumBids[cumBids.length - 1].cumSize;
+      const maxCumAsk = cumAsks[cumAsks.length - 1].cumSize;
+      const maxCum = Math.max(maxCumBid, maxCumAsk);
+
+      chart.setRange(
+        [minPrice - pricePad, maxPrice + pricePad],
+        [0, maxCum * 1.1]
+      );
+      chart.clear();
+
+      // Format tick labels based on market
+      let xTicks, yLabel;
+      if (currentMarket === "SHIB-USD") {
+        // For SHIB, generate ticks manually to avoid floating point issues
+        const tickStep = (maxPrice - minPrice) / 5;
+        xTicks = [];
+        for (let i = 0; i <= 5; i++) {
+          xTicks.push(minPrice + i * tickStep);
+        }
+        yLabel = t(CONTENT.chartDepthYLabelToken);
+      } else {
+        xTicks = autoTicks(minPrice - pricePad, maxPrice + pricePad, 6);
+        yLabel = t(CONTENT.chartDepthYLabelBTC);
+      }
+
+      const yTicks = autoTicks(0, maxCum * 1.1, 5);
+      chart.drawAxes(t(CONTENT.chartDepthXAxis), yLabel, xTicks, yTicks);
+
+      // Build step-function arrays for bids (right to left: highest price first)
+      const bidStepX = [];
+      const bidStepY = [];
+      // Start at highest bid price with 0 cumulative
+      bidStepX.push(cumBids[0].price);
+      bidStepY.push(0);
+      for (let i = 0; i < cumBids.length; i++) {
+        // Horizontal line at this price to the cumulative size
+        bidStepX.push(cumBids[i].price);
+        bidStepY.push(cumBids[i].cumSize);
+        // Vertical step down to next price level
+        if (i < cumBids.length - 1) {
+          bidStepX.push(cumBids[i + 1].price);
+          bidStepY.push(cumBids[i].cumSize);
+        }
+      }
+
+      // Build step-function arrays for asks (left to right: lowest price first)
+      const askStepX = [];
+      const askStepY = [];
+      askStepX.push(cumAsks[0].price);
+      askStepY.push(0);
+      for (let i = 0; i < cumAsks.length; i++) {
+        askStepX.push(cumAsks[i].price);
+        askStepY.push(cumAsks[i].cumSize);
+        if (i < cumAsks.length - 1) {
+          askStepX.push(cumAsks[i + 1].price);
+          askStepY.push(cumAsks[i].cumSize);
+        }
+      }
+
+      // Draw filled areas
+      chart.drawArea(bidStepX, bidStepY, 0, chart.colors.tertiary, 0.2);
+      chart.drawArea(askStepX, askStepY, 0, chart.colors.secondary, 0.2);
+
+      // Draw step lines
+      chart.drawLine(bidStepX, bidStepY, chart.colors.tertiary, 1.5);
+      chart.drawLine(askStepX, askStepY, chart.colors.secondary, 1.5);
+
+      // Draw midpoint vertical dashed line
+      chart.drawVerticalLine(midpoint, chart.colors.annotation, true);
+
+      // Shade consumed ask levels if market order is active
+      if (orderSize > 0) {
+        const sim = simulateMarketBuy(book.asks, orderSize);
+        if (sim.levelsConsumed > 0) {
+          // Build consumed ask step function
+          const consumedX = [];
+          const consumedY = [];
+          let cumFilled = 0;
+          let remaining = orderSize;
+
+          consumedX.push(book.asks[0].price);
+          consumedY.push(0);
+
+          for (let i = 0; i < sim.levelsConsumed; i++) {
+            const fillQty = Math.min(remaining, book.asks[i].size);
+            cumFilled += fillQty;
+            remaining -= fillQty;
+
+            consumedX.push(book.asks[i].price);
+            consumedY.push(cumFilled);
+
+            if (i < sim.levelsConsumed - 1) {
+              consumedX.push(book.asks[i + 1].price);
+              consumedY.push(cumFilled);
+            }
+          }
+
+          chart.drawArea(consumedX, consumedY, 0, chart.colors.primary, 0.3);
+          chart.drawLine(consumedX, consumedY, chart.colors.primary, 2);
+        }
+      }
+    }
+
+    // --- Slippage chart ---
+    function drawSlippageChart(book) {
+      const canvas = document.getElementById("chart-slippage");
+      const chart = createChart(canvas);
+
+      const asks = book.asks;
+      const bestAsk = asks[0].price;
+
+      // Determine max order size and label based on market
+      let maxSize, xLabel;
+      if (currentMarket === "BTC-USD") {
+        maxSize = 1.0;
+        xLabel = t(CONTENT.chartSlippageXLabelBTC);
+      } else {
+        maxSize = 50000000;
+        xLabel = t(CONTENT.chartSlippageXLabelToken);
+      }
+
+      // Compute slippage at ~50 evenly spaced points
+      const numPoints = 50;
+      const sizes = [];
+      const slippages = [];
+
+      for (let i = 0; i <= numPoints; i++) {
+        const sz = (i / numPoints) * maxSize;
+        sizes.push(sz);
+
+        if (sz === 0) {
+          slippages.push(0);
+        } else {
+          const sim = simulateMarketBuy(asks, sz);
+          const slipBps = ((sim.avgPrice - bestAsk) / bestAsk) * 10000;
+          slippages.push(slipBps);
+        }
+      }
+
+      const maxSlip = Math.max(...slippages, 60);
+      const xData = currentMarket === "SHIB-USD" ? sizes.map(s => s / 1000000) : sizes;
+      const xMax = currentMarket === "SHIB-USD" ? maxSize / 1000000 : maxSize;
+
+      chart.setRange([0, xMax], [0, maxSlip * 1.1]);
+      chart.clear();
+
+      const xTicks = autoTicks(0, xMax, 6);
+      const yTicks = autoTicks(0, maxSlip * 1.1, 5);
+      chart.drawAxes(xLabel, t(CONTENT.chartSlippageYAxis), xTicks, yTicks);
+
+      // Reference lines at 10 and 50 bps
+      if (maxSlip * 1.1 >= 10) {
+        chart.drawHorizontalLine(10, chart.colors.warning, true);
+        chart.drawAnnotation(xMax * 0.75, 10, t(CONTENT.annotation10bps), chart.colors.warning);
+      }
+
+      if (maxSlip * 1.1 >= 50) {
+        chart.drawHorizontalLine(50, chart.colors.danger, true);
+        chart.drawAnnotation(xMax * 0.75, 50, t(CONTENT.annotation50bps), chart.colors.danger);
+      }
+
+      // Draw slippage curve
+      chart.drawLine(xData, slippages, chart.colors.primary, 2);
+
+      // Draw marker at current slider position
+      const currentSize = getOrderSize();
+      const currentX = currentMarket === "SHIB-USD" ? currentSize / 1000000 : currentSize;
+      const currentSim = simulateMarketBuy(asks, currentSize);
+      const currentSlip = currentSize > 0 ? ((currentSim.avgPrice - bestAsk) / bestAsk) * 10000 : 0;
+      chart.drawMarker(currentX, currentSlip, chart.colors.primary, 6);
+    }
+
+    // --- Main update ---
+    function update() {
+      const book = ORDER_BOOK_DATA[currentMarket];
+      const orderSize = getOrderSize();
+      const sim = simulateMarketBuy(book.asks, orderSize);
+
+      updateReadouts(book, sim);
+      drawDepthChart(book, orderSize);
+      drawSlippageChart(book);
+    }
+
+    // --- Quiz ---
+    function buildQuiz() {
+      return createQuiz(t(CONTENT.quizTitle), [
+        {
+          id: "ob-spread",
+          question: t(CONTENT.quiz1Question),
+          misconception: t(CONTENT.quiz1Misconception),
+          options: [
+            { label: t(CONTENT.quiz1OptionFee), value: "fee" },
+            { label: t(CONTENT.quiz1OptionRisk), value: "risk" },
+            { label: t(CONTENT.quiz1OptionExchange), value: "exchange" },
+            { label: t(CONTENT.quiz1OptionTraders), value: "traders" }
+          ],
+          correctValue: "risk",
+          explanation: t(CONTENT.quiz1Explanation),
+          wrongExplanations: {
+            "fee": t(CONTENT.quiz1WrongFee),
+            "exchange": t(CONTENT.quiz1WrongExchange),
+            "traders": t(CONTENT.quiz1WrongTraders)
+          }
+        },
+        {
+          id: "ob-slippage",
+          question: t(CONTENT.quiz2Question),
+          misconception: t(CONTENT.quiz2Misconception),
+          options: [
+            { label: t(CONTENT.quiz2OptionBest), value: "best" },
+            { label: t(CONTENT.quiz2OptionWalk), value: "walk" },
+            { label: t(CONTENT.quiz2OptionReject), value: "reject" },
+            { label: t(CONTENT.quiz2OptionRandom), value: "random" }
+          ],
+          correctValue: "walk",
+          explanation: t(CONTENT.quiz2Explanation),
+          wrongExplanations: {
+            "best": t(CONTENT.quiz2WrongBest),
+            "reject": t(CONTENT.quiz2WrongReject),
+            "random": t(CONTENT.quiz2WrongRandom)
+          }
+        },
+        {
+          id: "ob-liquidity",
+          question: t(CONTENT.quiz3Question),
+          misconception: t(CONTENT.quiz3Misconception),
+          options: [
+            { label: t(CONTENT.quiz3OptionPrice), value: "price" },
+            { label: t(CONTENT.quiz3OptionVolume), value: "volume" },
+            { label: t(CONTENT.quiz3OptionNewer), value: "newer" },
+            { label: t(CONTENT.quiz3OptionFees), value: "fees" }
+          ],
+          correctValue: "volume",
+          explanation: t(CONTENT.quiz3Explanation),
+          wrongExplanations: {
+            "price": t(CONTENT.quiz3WrongPrice),
+            "newer": t(CONTENT.quiz3WrongNewer),
+            "fees": t(CONTENT.quiz3WrongFees)
+          }
+        }
+      ]);
+    }
+
+    const quizEl = buildQuiz();
+
+    document.getElementById("quiz-container").appendChild(quizEl);
+
+    // --- Mode change handler ---
+    onModeChange(() => {
+      // Update title and intro
+      document.getElementById("lab-title").textContent = t(CONTENT.title);
+      document.getElementById("lab-intro").textContent = t(CONTENT.intro);
+
+      // Update simplification note
+      document.getElementById("simplification-note").textContent = t(CONTENT.simplificationNote);
+
+      // Update market selector heading
+      selectorHeading.textContent = t(CONTENT.selectorMarket);
+
+      // Rebuild readouts with new labels
+      buildReadouts();
+
+      // Redraw charts with new axis labels and annotations
+      update();
+
+      // Rebuild quiz with new text
+      const quizContainer = document.getElementById("quiz-container");
+      quizContainer.innerHTML = "";
+      quizContainer.appendChild(buildQuiz());
+    });
+
+    // --- Init ---
+    document.getElementById("lab-title").textContent = t(CONTENT.title);
+    document.getElementById("lab-intro").textContent = t(CONTENT.intro);
+    document.getElementById("simplification-note").textContent = t(CONTENT.simplificationNote);
+    update();
+  </script>
+
+</body>
+</html>

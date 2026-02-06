@@ -1,0 +1,2174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leverage and Liquidation Playground</title>
+  <style>
+/*
+ * Interactive Mechanism Labs
+ * Minimal stylesheet. No decorative elements.
+ * Typography: system monospace stack for precision.
+ * Layout: single column, max-width constrained.
+ */
+
+:root {
+  --color-text: #111827;
+  --color-text-light: #6b7280;
+  --color-bg: #ffffff;
+  --color-bg-alt: #f9fafb;
+  --color-border: #e5e7eb;
+  --color-primary: #2563eb;
+  --color-danger: #dc2626;
+  --color-success: #059669;
+  --color-warning: #d97706;
+  --color-annotation: #9333ea;
+  --font-mono: "SF Mono", "Fira Code", "Fira Mono", Menlo, Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--color-text);
+  background: var(--color-bg);
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+h2 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+p {
+  margin-bottom: 0.75rem;
+}
+
+a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--color-bg-alt);
+  padding: 0.1em 0.3em;
+  border-radius: 2px;
+}
+
+/* Layout: lab page */
+
+.lab-layout {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 2rem;
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 700px) {
+  .lab-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lab-controls {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+}
+
+.lab-visuals {
+  min-width: 0;
+}
+
+/* Slider controls */
+
+.slider-panel {
+  background: var(--color-bg-alt);
+  border: 1px solid var(--color-border);
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.slider-panel h3 {
+  margin-bottom: 1rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-light);
+}
+
+.slider-control {
+  margin-bottom: 1rem;
+}
+
+.slider-control:last-child {
+  margin-bottom: 0;
+}
+
+.slider-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.25rem;
+}
+
+.slider-label-row label {
+  font-size: 0.85rem;
+  color: var(--color-text);
+}
+
+.slider-value {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+input[type="range"] {
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  background: var(--color-border);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  cursor: pointer;
+}
+
+/* Charts */
+
+.chart-container {
+  margin-bottom: 1.5rem;
+}
+
+.chart-container canvas {
+  width: 100%;
+  height: 300px;
+  display: block;
+}
+
+.chart-label {
+  font-size: 0.8rem;
+  color: var(--color-text-light);
+  text-align: center;
+  margin-top: 0.25rem;
+}
+
+/* Readout / key metrics */
+
+.readout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.readout-item {
+  background: var(--color-bg-alt);
+  border: 1px solid var(--color-border);
+  padding: 0.75rem;
+}
+
+.readout-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-light);
+  margin-bottom: 0.25rem;
+}
+
+.readout-value {
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.readout-value.danger {
+  color: var(--color-danger);
+}
+
+.readout-value.success {
+  color: var(--color-success);
+}
+
+.readout-value.warning {
+  color: var(--color-warning);
+}
+
+/* Quiz */
+
+.quiz-section {
+  margin-top: 2.5rem;
+  border-top: 2px solid var(--color-border);
+  padding-top: 1.5rem;
+}
+
+.quiz-intro {
+  font-size: 0.9rem;
+  color: var(--color-text-light);
+  margin-bottom: 1.5rem;
+}
+
+.quiz-question {
+  margin-bottom: 2rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-alt);
+}
+
+.quiz-misconception-tag {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-light);
+  margin-bottom: 0.75rem;
+}
+
+.quiz-question-text {
+  font-weight: 500;
+  margin-bottom: 1rem;
+}
+
+.quiz-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.quiz-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-family: inherit;
+  transition: border-color 0.1s;
+}
+
+.quiz-option:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+.quiz-option.selected {
+  border-color: var(--color-primary);
+  background: #eff6ff;
+}
+
+.quiz-option:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.quiz-option.correct-answer {
+  border-color: var(--color-success);
+  background: #ecfdf5;
+}
+
+.quiz-submit {
+  padding: 0.5rem 1.25rem;
+  background: var(--color-primary);
+  color: white;
+  border: none;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-family: inherit;
+}
+
+.quiz-submit:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.quiz-feedback {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-left: 3px solid var(--color-border);
+}
+
+.quiz-feedback.correct {
+  border-left-color: var(--color-success);
+  background: #f0fdf4;
+}
+
+.quiz-feedback.incorrect {
+  border-left-color: var(--color-danger);
+  background: #fef2f2;
+}
+
+.feedback-header {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.feedback-explanation {
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.feedback-wrong-reason {
+  font-size: 0.9rem;
+  color: var(--color-danger);
+  margin-bottom: 0.5rem;
+}
+
+.feedback-correct {
+  font-size: 0.85rem;
+  font-weight: 500;
+  margin-bottom: 0.5rem;
+}
+
+.feedback-misconception {
+  font-size: 0.75rem;
+  color: var(--color-text-light);
+  margin-top: 0.5rem;
+}
+
+/* Prediction quiz */
+
+.quiz-prediction {
+  margin-bottom: 2rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-alt);
+}
+
+.prediction-prompt {
+  font-weight: 500;
+  margin-bottom: 1rem;
+}
+
+/* Navigation */
+
+nav {
+  margin-bottom: 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.85rem;
+}
+
+nav a {
+  margin-right: 1.5rem;
+}
+
+/* Mode selector (3-way segmented control) */
+
+.mode-selector {
+  float: right;
+  display: inline-flex;
+  border: 1px solid var(--color-border);
+  margin-top: -0.15rem;
+  padding: 0;
+  min-inline-size: auto;
+}
+
+.mode-option {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.75rem;
+  font-family: var(--font-sans);
+  border: none;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-bg-alt);
+  color: var(--color-text-light);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.mode-option:last-child {
+  border-right: none;
+}
+
+.mode-option:hover:not(.active) {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.mode-option.active {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+/* Notes / simplifications */
+
+.simplification-note {
+  font-size: 0.8rem;
+  color: var(--color-text-light);
+  font-style: italic;
+  margin-top: 0.25rem;
+}
+
+/* Button to generate new simulation */
+
+.action-btn {
+  padding: 0.5rem 1.25rem;
+  background: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-family: inherit;
+  margin-bottom: 1rem;
+}
+
+.action-btn:hover {
+  background: var(--color-bg-alt);
+  border-color: var(--color-primary);
+}
+
+</style>
+</head>
+<body>
+
+  <nav>
+    <a href="../../site/index.html">Home</a>
+    <a href="../drawdown-recovery/index.html">Drawdown & Recovery</a>
+    <a href="../volatility/index.html">Volatility</a>
+    <a href="../order-book/index.html">Order Book</a>
+    <a href="../leverage-liquidation/index.html">Leverage & Liquidation</a>
+    <a href="../yield-curve/index.html">Yield Curve</a>
+    <a href="../bond-duration/index.html">Bond Duration</a>
+    <a href="../options-payoff/index.html">Option Payoff</a>
+    <a href="../put-call-parity/index.html">Put-Call Parity</a>
+    <a href="../dca-vs-lump-sum/index.html">DCA vs Lump Sum</a>
+    <a href="../../docs/methods.html">Methods</a>
+    <a href="../../docs/sources.html">Sources</a>
+  </nav>
+
+  <h1 id="lab-title">Leverage and Liquidation Playground</h1>
+  <p id="lab-intro">Explore how leverage amplifies returns and losses, and how liquidation depends on the price path, not just the endpoint.</p>
+
+  <div class="lab-layout">
+    <div class="lab-controls" id="controls"></div>
+    <div class="lab-visuals" id="visuals">
+      <div class="readout" id="readout"></div>
+      <div class="chart-container">
+        <canvas id="chart-price" style="width:100%;height:300px;"></canvas>
+      </div>
+      <div class="chart-container">
+        <canvas id="chart-equity" style="width:100%;height:300px;"></canvas>
+      </div>
+      <p class="simplification-note" id="simplification-note">
+        This model uses a geometric random walk with normal returns. Real markets exhibit fat tails, volatility clustering, and gaps. This understates extreme move frequency.
+      </p>
+    </div>
+  </div>
+
+  <div id="quiz-container"></div>
+
+  <script>
+// === Shared modules (inlined at build time) ===
+// --- jargon-toggle.js ---
+/**
+ * Terminology mode selector.
+ *
+ * Manages a persistent 3-way choice between:
+ * - "layperson" (plain English for beginners)
+ * - "tradfi" (traditional finance terminology)
+ * - "defi" (crypto-native terminology and framing)
+ *
+ * All text-rendering code uses t() to pick the right version.
+ * Components register listeners via onModeChange() to re-render
+ * when the user switches modes.
+ *
+ * Default mode is "layperson" -- new users see plain English first,
+ * then switch to technical terms after building intuition.
+ *
+ * Text fields accept:
+ * - Plain strings (returned as-is)
+ * - {layperson, tradfi, defi} objects (new 3-key format)
+ * - {jargon, plain} objects (legacy 2-key format, backward compatible)
+ */
+
+const STORAGE_KEY = "mechanism-labs-jargon-mode";
+const VALID_MODES = ["layperson", "tradfi", "defi"];
+const MIGRATION = { plain: "layperson", jargon: "tradfi" };
+const FALLBACK_KEYS = { layperson: "plain", tradfi: "jargon", defi: "jargon" };
+
+let storageAvailable = true;
+try {
+  localStorage.setItem("__test__", "1");
+  localStorage.removeItem("__test__");
+} catch (e) {
+  storageAvailable = false;
+}
+
+// Read stored mode, migrate old values, validate
+let raw = storageAvailable ? localStorage.getItem(STORAGE_KEY) : null;
+if (raw && MIGRATION[raw]) raw = MIGRATION[raw];
+if (!VALID_MODES.includes(raw)) raw = "layperson";
+let currentMode = raw;
+
+// Persist migrated value
+if (storageAvailable) {
+  localStorage.setItem(STORAGE_KEY, currentMode);
+}
+
+const listeners = [];
+
+function getMode() {
+  return currentMode;
+}
+
+function setMode(mode) {
+  if (!VALID_MODES.includes(mode)) return;
+  currentMode = mode;
+  if (storageAvailable) {
+    localStorage.setItem(STORAGE_KEY, mode);
+  }
+  for (const fn of listeners) fn(mode);
+}
+
+function onModeChange(fn) {
+  listeners.push(fn);
+}
+
+/**
+ * Pick the right text for the current mode.
+ *
+ * Accepts either:
+ * - A plain string (returned as-is)
+ * - An object with mode keys: {layperson, tradfi, defi}
+ * - Legacy format: {jargon, plain} (auto-mapped)
+ *
+ * @param {string|object} pair
+ * @returns {string}
+ */
+function t(pair) {
+  if (typeof pair === "string") return pair;
+  if (pair && typeof pair === "object") {
+    // Direct match for current mode
+    if (pair[currentMode] !== undefined) return pair[currentMode];
+    // Backward compat: map new mode names to old keys
+    const fallbackKey = FALLBACK_KEYS[currentMode];
+    if (fallbackKey && pair[fallbackKey] !== undefined) return pair[fallbackKey];
+    // Last resort
+    return pair.jargon || pair.tradfi || "";
+  }
+  return "";
+}
+
+/**
+ * Create the mode selector element for insertion into nav.
+ * Returns a segmented control with 3 radio-style buttons.
+ * @returns {HTMLFieldSetElement}
+ */
+function createModeSelector() {
+  const container = document.createElement("fieldset");
+  container.className = "mode-selector";
+  container.setAttribute("role", "radiogroup");
+  container.setAttribute("aria-label", "Terminology mode");
+
+  const modes = [
+    { value: "layperson", label: "Beginner" },
+    { value: "tradfi", label: "TradFi" },
+    { value: "defi", label: "DeFi" }
+  ];
+
+  const buttons = [];
+  for (const m of modes) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "mode-option" + (currentMode === m.value ? " active" : "");
+    btn.textContent = m.label;
+    btn.setAttribute("role", "radio");
+    btn.setAttribute("aria-checked", currentMode === m.value ? "true" : "false");
+    btn.addEventListener("click", () => setMode(m.value));
+    buttons.push(btn);
+    container.appendChild(btn);
+  }
+
+  onModeChange((mode) => {
+    buttons.forEach((btn, i) => {
+      const isActive = modes[i].value === mode;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-checked", isActive ? "true" : "false");
+    });
+  });
+
+  return container;
+}
+
+// Backward-compatible alias
+const createToggleButton = createModeSelector;
+
+// --- leverage.js ---
+/**
+ * Leverage and liquidation math.
+ *
+ * Reference: Standard margin trading mechanics as documented by
+ * CME Group, FINRA Regulation T, and Hull (2018) "Options, Futures,
+ * and Other Derivatives", 10th ed., Chapter 2.
+ *
+ * All functions are pure. No side effects.
+ */
+
+/**
+ * Position size given equity and leverage.
+ * position = equity * leverage
+ *
+ * @param {number} equity - Initial equity in account currency
+ * @param {number} leverage - Leverage ratio (e.g., 10 for 10x)
+ * @returns {number} Total position size
+ */
+function positionSize(equity, leverage) {
+  return equity * leverage;
+}
+
+/**
+ * Borrowed amount (debt) in a leveraged position.
+ * debt = position - equity = equity * (leverage - 1)
+ *
+ * @param {number} equity - Initial equity
+ * @param {number} leverage - Leverage ratio
+ * @returns {number} Borrowed amount
+ */
+function debt(equity, leverage) {
+  return equity * (leverage - 1);
+}
+
+/**
+ * Current equity after a percentage price move.
+ * The position value changes; debt stays constant.
+ *
+ * equity_new = equity + position * priceChange
+ *            = equity + (equity * leverage) * priceChange
+ *            = equity * (1 + leverage * priceChange)
+ *
+ * @param {number} initialEquity - Starting equity
+ * @param {number} leverage - Leverage ratio
+ * @param {number} priceChangePct - Price change as decimal (e.g., -0.05 for -5%)
+ * @returns {number} Current equity (can be negative)
+ */
+function currentEquity(initialEquity, leverage, priceChangePct) {
+  return initialEquity * (1 + leverage * priceChangePct);
+}
+
+/**
+ * Margin ratio: equity / position value.
+ * Used to determine if a margin call or liquidation occurs.
+ *
+ * margin = currentEquity / currentPositionValue
+ *
+ * @param {number} initialEquity - Starting equity
+ * @param {number} leverage - Leverage ratio
+ * @param {number} priceChangePct - Price change as decimal
+ * @returns {number} Current margin ratio (decimal)
+ */
+function marginRatio(initialEquity, leverage, priceChangePct) {
+  const eqNow = currentEquity(initialEquity, leverage, priceChangePct);
+  const posNow = initialEquity * leverage * (1 + priceChangePct);
+  if (posNow <= 0) return 0;
+  return eqNow / posNow;
+}
+
+/**
+ * Price change (%) that triggers liquidation.
+ *
+ * Liquidation occurs when marginRatio <= maintenanceMargin.
+ *
+ * Derivation:
+ *   equity * (1 + L * dp) / (equity * L * (1 + dp)) = m
+ *   (1 + L * dp) = m * L * (1 + dp)
+ *   1 + L*dp = m*L + m*L*dp
+ *   1 - m*L = dp * (m*L - L)
+ *   dp = (1 - m*L) / (L*(m - 1))
+ *
+ * Simplification for large L: dp approaches -1/L + m (approximately).
+ *
+ * @param {number} leverage - Leverage ratio
+ * @param {number} maintenanceMargin - Maintenance margin as decimal (e.g., 0.05)
+ * @returns {number} Price change as decimal that triggers liquidation (negative for longs)
+ */
+function liquidationPriceChange(leverage, maintenanceMargin) {
+  // For a long position, liquidation on downward move
+  const denom = leverage * (maintenanceMargin - 1);
+  if (denom === 0) return -Infinity;
+  return (1 - maintenanceMargin * leverage) / denom;
+}
+
+/**
+ * Liquidation price given entry price.
+ *
+ * @param {number} entryPrice - Entry price of the asset
+ * @param {number} leverage - Leverage ratio
+ * @param {number} maintenanceMargin - Maintenance margin as decimal
+ * @returns {number} Price at which liquidation occurs
+ */
+function liquidationPrice(entryPrice, leverage, maintenanceMargin) {
+  const dp = liquidationPriceChange(leverage, maintenanceMargin);
+  return entryPrice * (1 + dp);
+}
+
+/**
+ * Return on equity for a given price move.
+ * ROE = leverage * priceChange
+ *
+ * This is the core amplification mechanism of leverage.
+ *
+ * @param {number} leverage - Leverage ratio
+ * @param {number} priceChangePct - Price change as decimal
+ * @returns {number} Return on equity as decimal
+ */
+function returnOnEquity(leverage, priceChangePct) {
+  return leverage * priceChangePct;
+}
+
+/**
+ * Generate a price path using geometric random walk.
+ *
+ * Simplification: uses discrete steps with normal returns.
+ * Real prices have fat tails and clustering. This model
+ * understates extreme moves. Noted for pedagogical honesty.
+ *
+ * S(t+1) = S(t) * (1 + drift*dt + volatility*sqrt(dt)*Z)
+ * where Z ~ N(0,1)
+ *
+ * @param {number} startPrice - Starting price
+ * @param {number} steps - Number of time steps
+ * @param {number} annualVol - Annualized volatility as decimal (e.g., 0.3 for 30%)
+ * @param {number} annualDrift - Annualized drift as decimal (default 0)
+ * @param {number} dt - Time step in years (default 1/252 for daily)
+ * @param {function} rng - Random number generator returning N(0,1). Default: Box-Muller.
+ * @returns {number[]} Array of prices, length = steps + 1
+ */
+function generatePricePath(startPrice, steps, annualVol, annualDrift = 0, dt = 1 / 252, rng = null) {
+  if (!rng) {
+    rng = boxMullerRng();
+  }
+  const prices = [startPrice];
+  const sqrtDt = Math.sqrt(dt);
+  for (let i = 0; i < steps; i++) {
+    const z = rng();
+    const ret = annualDrift * dt + annualVol * sqrtDt * z;
+    prices.push(prices[i] * (1 + ret));
+  }
+  return prices;
+}
+
+/**
+ * Box-Muller transform for generating standard normal variates.
+ * Returns a function that produces N(0,1) samples.
+ *
+ * @returns {function} Generator function returning N(0,1) values
+ */
+function boxMullerRng() {
+  let spare = null;
+  return function () {
+    if (spare !== null) {
+      const val = spare;
+      spare = null;
+      return val;
+    }
+    let u, v, s;
+    do {
+      u = Math.random() * 2 - 1;
+      v = Math.random() * 2 - 1;
+      s = u * u + v * v;
+    } while (s >= 1 || s === 0);
+    const mul = Math.sqrt(-2 * Math.log(s) / s);
+    spare = v * mul;
+    return u * mul;
+  };
+}
+
+/**
+ * Compute equity path from a price path and leverage parameters.
+ * Returns equity at each step and marks liquidation point if it occurs.
+ *
+ * @param {number[]} prices - Price path array
+ * @param {number} initialEquity - Starting equity
+ * @param {number} leverage - Leverage ratio
+ * @param {number} maintenanceMargin - Maintenance margin as decimal
+ * @returns {{equities: number[], liquidatedAt: number|null, marginRatios: number[]}}
+ */
+function equityPath(prices, initialEquity, leverage, maintenanceMargin) {
+  const entryPrice = prices[0];
+  const equities = [initialEquity];
+  const marginRatios = [1 / leverage]; // initial margin = 1/L
+  let liquidatedAt = null;
+
+  for (let i = 1; i < prices.length; i++) {
+    if (liquidatedAt !== null) {
+      equities.push(0);
+      marginRatios.push(0);
+      continue;
+    }
+
+    const priceChange = (prices[i] - entryPrice) / entryPrice;
+    const eq = currentEquity(initialEquity, leverage, priceChange);
+    const mr = marginRatio(initialEquity, leverage, priceChange);
+
+    if (mr <= maintenanceMargin || eq <= 0) {
+      liquidatedAt = i;
+      equities.push(Math.max(0, eq));
+      marginRatios.push(mr);
+    } else {
+      equities.push(eq);
+      marginRatios.push(mr);
+    }
+  }
+
+  return { equities, liquidatedAt, marginRatios };
+}
+
+// --- chart.js ---
+/**
+ * Minimal chart rendering using Canvas 2D.
+ *
+ * Design principles (per Cairo, "The Truthful Art"):
+ * - Minimal ink. No gridlines unless they aid reading.
+ * - Explicit axis labels. No ambiguity about units.
+ * - No decorative elements. Every pixel encodes data or aids interpretation.
+ * - Annotations (thresholds, markers) must be visually distinct from data.
+ */
+
+const COLORS = {
+  primary: "#2563eb",
+  secondary: "#dc2626",
+  tertiary: "#059669",
+  annotation: "#9333ea",
+  axis: "#374151",
+  grid: "#e5e7eb",
+  text: "#111827",
+  lightText: "#6b7280",
+  background: "#ffffff",
+  danger: "#dc2626",
+  warning: "#d97706",
+  zero: "#9ca3af",
+};
+
+const DEFAULTS = {
+  paddingTop: 20,
+  paddingRight: 20,
+  paddingBottom: 50,
+  paddingLeft: 65,
+  fontSize: 12,
+  tickLength: 5,
+  lineWidth: 2,
+};
+
+/**
+ * Create a chart instance bound to a canvas element.
+ *
+ * @param {HTMLCanvasElement} canvas - Target canvas element
+ * @param {object} opts - Configuration overrides
+ * @returns {object} Chart API
+ */
+function createChart(canvas, opts = {}) {
+  const ctx = canvas.getContext("2d");
+  const config = { ...DEFAULTS, ...opts };
+
+  // Handle high-DPI displays
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+
+  const width = rect.width;
+  const height = rect.height;
+  const plotLeft = config.paddingLeft;
+  const plotRight = width - config.paddingRight;
+  const plotTop = config.paddingTop;
+  const plotBottom = height - config.paddingBottom;
+  const plotWidth = plotRight - plotLeft;
+  const plotHeight = plotBottom - plotTop;
+
+  let xMin, xMax, yMin, yMax;
+
+  function setRange(xRange, yRange) {
+    [xMin, xMax] = xRange;
+    [yMin, yMax] = yRange;
+  }
+
+  function toPixelX(val) {
+    return plotLeft + ((val - xMin) / (xMax - xMin)) * plotWidth;
+  }
+
+  function toPixelY(val) {
+    return plotBottom - ((val - yMin) / (yMax - yMin)) * plotHeight;
+  }
+
+  function clear() {
+    ctx.clearRect(0, 0, width, height);
+  }
+
+  function drawAxes(xLabel, yLabel, xTicks, yTicks) {
+    ctx.strokeStyle = COLORS.axis;
+    ctx.lineWidth = 1;
+    ctx.font = `${config.fontSize}px monospace`;
+    ctx.fillStyle = COLORS.text;
+
+    // X axis
+    ctx.beginPath();
+    ctx.moveTo(plotLeft, plotBottom);
+    ctx.lineTo(plotRight, plotBottom);
+    ctx.stroke();
+
+    // Y axis
+    ctx.beginPath();
+    ctx.moveTo(plotLeft, plotTop);
+    ctx.lineTo(plotLeft, plotBottom);
+    ctx.stroke();
+
+    // X ticks
+    if (xTicks) {
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (const val of xTicks) {
+        const x = toPixelX(val);
+        if (x < plotLeft || x > plotRight) continue;
+        ctx.beginPath();
+        ctx.moveTo(x, plotBottom);
+        ctx.lineTo(x, plotBottom + config.tickLength);
+        ctx.stroke();
+        ctx.fillText(formatTick(val), x, plotBottom + config.tickLength + 3);
+      }
+    }
+
+    // Y ticks
+    if (yTicks) {
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (const val of yTicks) {
+        const y = toPixelY(val);
+        if (y < plotTop || y > plotBottom) continue;
+        ctx.beginPath();
+        ctx.moveTo(plotLeft - config.tickLength, y);
+        ctx.lineTo(plotLeft, y);
+        ctx.stroke();
+        ctx.fillText(formatTick(val), plotLeft - config.tickLength - 3, y);
+      }
+    }
+
+    // X label
+    if (xLabel) {
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = COLORS.lightText;
+      ctx.fillText(xLabel, plotLeft + plotWidth / 2, height - 12);
+    }
+
+    // Y label
+    if (yLabel) {
+      ctx.save();
+      ctx.translate(14, plotTop + plotHeight / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = COLORS.lightText;
+      ctx.fillText(yLabel, 0, 0);
+      ctx.restore();
+    }
+
+    ctx.fillStyle = COLORS.text;
+  }
+
+  function drawLine(xData, yData, color = COLORS.primary, lineWidth = config.lineWidth) {
+    if (xData.length === 0) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.beginPath();
+    ctx.moveTo(toPixelX(xData[0]), toPixelY(yData[0]));
+    for (let i = 1; i < xData.length; i++) {
+      ctx.lineTo(toPixelX(xData[i]), toPixelY(yData[i]));
+    }
+    ctx.stroke();
+  }
+
+  function drawHorizontalLine(yVal, color = COLORS.zero, dashed = false) {
+    const y = toPixelY(yVal);
+    if (y < plotTop || y > plotBottom) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    if (dashed) ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(plotLeft, y);
+    ctx.lineTo(plotRight, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function drawVerticalLine(xVal, color = COLORS.annotation, dashed = true) {
+    const x = toPixelX(xVal);
+    if (x < plotLeft || x > plotRight) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    if (dashed) ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(x, plotTop);
+    ctx.lineTo(x, plotBottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function drawMarker(xVal, yVal, color = COLORS.danger, radius = 5) {
+    const x = toPixelX(xVal);
+    const y = toPixelY(yVal);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+
+  function drawAnnotation(xVal, yVal, text, color = COLORS.annotation) {
+    const x = toPixelX(xVal);
+    const y = toPixelY(yVal);
+    ctx.font = `${config.fontSize}px monospace`;
+    ctx.fillStyle = color;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(text, x + 6, y - 4);
+  }
+
+  function drawArea(xData, yData, baselineY, color = COLORS.primary, opacity = 0.1) {
+    if (xData.length === 0) return;
+    ctx.fillStyle = color;
+    ctx.globalAlpha = opacity;
+    ctx.beginPath();
+    ctx.moveTo(toPixelX(xData[0]), toPixelY(baselineY));
+    for (let i = 0; i < xData.length; i++) {
+      ctx.lineTo(toPixelX(xData[i]), toPixelY(yData[i]));
+    }
+    ctx.lineTo(toPixelX(xData[xData.length - 1]), toPixelY(baselineY));
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  return {
+    setRange,
+    clear,
+    drawAxes,
+    drawLine,
+    drawHorizontalLine,
+    drawVerticalLine,
+    drawMarker,
+    drawAnnotation,
+    drawArea,
+    toPixelX,
+    toPixelY,
+    colors: COLORS,
+    plotBounds: { left: plotLeft, right: plotRight, top: plotTop, bottom: plotBottom },
+  };
+}
+
+/**
+ * Generate evenly spaced tick values.
+ *
+ * @param {number} min - Range minimum
+ * @param {number} max - Range maximum
+ * @param {number} count - Approximate number of ticks
+ * @returns {number[]} Tick values
+ */
+function autoTicks(min, max, count = 5) {
+  const range = max - min;
+  if (range === 0) return [min];
+  const rawStep = range / count;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const residual = rawStep / magnitude;
+
+  let step;
+  if (residual <= 1.5) step = magnitude;
+  else if (residual <= 3.5) step = 2 * magnitude;
+  else if (residual <= 7.5) step = 5 * magnitude;
+  else step = 10 * magnitude;
+
+  const ticks = [];
+  let tick = Math.ceil(min / step) * step;
+  while (tick <= max) {
+    ticks.push(tick);
+    tick += step;
+  }
+  return ticks;
+}
+
+function formatTick(val) {
+  if (Math.abs(val) >= 1000) return val.toLocaleString(undefined, { maximumFractionDigits: 0 });
+  if (Math.abs(val) >= 1) return val.toFixed(1);
+  if (Math.abs(val) >= 0.01) return val.toFixed(2);
+  return val.toFixed(4);
+}
+
+// --- slider.js ---
+/**
+ * Slider input component.
+ *
+ * Creates a labeled range slider with live value display.
+ * Designed for mechanism exploration: every slider change
+ * must trigger a visible chart update.
+ *
+ * Labels accept either plain strings or {jargon, plain} objects
+ * for the jargon toggle feature.
+ */
+
+/**
+ * Create a slider control with label and value display.
+ *
+ * @param {object} opts
+ * @param {string} opts.id - Unique ID for the slider
+ * @param {string|{jargon: string, plain: string}} opts.label - Display label
+ * @param {number} opts.min - Minimum value
+ * @param {number} opts.max - Maximum value
+ * @param {number} opts.step - Step size
+ * @param {number} opts.value - Initial value
+ * @param {string} opts.unit - Unit suffix (e.g., "%", "x", "$")
+ * @param {function} opts.format - Custom format function for display value
+ * @param {function} opts.onChange - Callback(newValue) on change
+ * @returns {HTMLElement} Container element
+ */
+function createSlider(opts) {
+  const {
+    id,
+    label,
+    min,
+    max,
+    step,
+    value,
+    unit = "",
+    format = null,
+    onChange = null,
+  } = opts;
+
+  const container = document.createElement("div");
+  container.className = "slider-control";
+
+  const labelRow = document.createElement("div");
+  labelRow.className = "slider-label-row";
+
+  const labelEl = document.createElement("label");
+  labelEl.htmlFor = id;
+  labelEl.textContent = t(label);
+
+  const valueEl = document.createElement("span");
+  valueEl.className = "slider-value";
+  valueEl.id = `${id}-value`;
+
+  labelRow.appendChild(labelEl);
+  labelRow.appendChild(valueEl);
+
+  const input = document.createElement("input");
+  input.type = "range";
+  input.id = id;
+  input.min = min;
+  input.max = max;
+  input.step = step;
+  input.value = value;
+
+  function updateDisplay(val) {
+    const numVal = parseFloat(val);
+    if (format) {
+      valueEl.textContent = format(numVal);
+    } else {
+      valueEl.textContent = numVal + unit;
+    }
+  }
+
+  updateDisplay(value);
+
+  input.addEventListener("input", (e) => {
+    const val = parseFloat(e.target.value);
+    updateDisplay(val);
+    if (onChange) onChange(val);
+  });
+
+  // Re-render label when jargon mode changes
+  onModeChange(() => {
+    labelEl.textContent = t(label);
+  });
+
+  container.appendChild(labelRow);
+  container.appendChild(input);
+
+  // Expose API for programmatic access
+  container.getValue = () => parseFloat(input.value);
+  container.setValue = (v) => {
+    input.value = v;
+    updateDisplay(v);
+  };
+
+  return container;
+}
+
+/**
+ * Create a group of sliders in a panel.
+ *
+ * @param {string|{jargon: string, plain: string}} title - Panel title
+ * @param {object[]} sliderConfigs - Array of slider option objects
+ * @param {function} onAnyChange - Callback when any slider changes
+ * @returns {{element: HTMLElement, getValues: function}}
+ */
+function createSliderPanel(title, sliderConfigs, onAnyChange = null) {
+  const panel = document.createElement("div");
+  panel.className = "slider-panel";
+
+  if (title) {
+    const heading = document.createElement("h3");
+    heading.textContent = t(title);
+    panel.appendChild(heading);
+
+    onModeChange(() => {
+      heading.textContent = t(title);
+    });
+  }
+
+  const sliders = {};
+
+  for (const config of sliderConfigs) {
+    const slider = createSlider({
+      ...config,
+      onChange: (val) => {
+        if (config.onChange) config.onChange(val);
+        if (onAnyChange) onAnyChange(getValues());
+      },
+    });
+    sliders[config.id] = slider;
+    panel.appendChild(slider);
+  }
+
+  function getValues() {
+    const vals = {};
+    for (const [id, slider] of Object.entries(sliders)) {
+      vals[id] = slider.getValue();
+    }
+    return vals;
+  }
+
+  return { element: panel, getValues, sliders };
+}
+
+// --- quiz.js ---
+/**
+ * Quiz engine.
+ *
+ * Design rules (per "Make It Stick"):
+ * - Predict-then-reveal format preferred.
+ * - Every wrong answer gets a mechanistic explanation.
+ * - Questions test understanding of mechanisms, not recall.
+ * - Each question maps to a specific misconception.
+ *
+ * No scoring, no gamification, no streaks.
+ *
+ * All text fields accept either plain strings or {jargon, plain}
+ * objects for the jargon toggle feature.
+ */
+
+/**
+ * Quiz question specification.
+ * @typedef {object} QuizQuestion
+ * @property {string} id - Unique question ID
+ * @property {string|{jargon: string, plain: string}} question - The question text
+ * @property {string|{jargon: string, plain: string}} misconception - The specific misconception this question targets
+ * @property {Array<{label: string|{jargon: string, plain: string}, value: string}>} options - Answer choices
+ * @property {string} correctValue - The correct answer's value
+ * @property {string|{jargon: string, plain: string}} explanation - Why the correct answer is correct (mechanism)
+ * @property {Object<string, string|{jargon: string, plain: string}>} wrongExplanations - Per-option explanations for wrong answers
+ */
+
+/**
+ * Create a quiz section.
+ *
+ * @param {string|{jargon: string, plain: string}} title - Quiz section title
+ * @param {QuizQuestion[]} questions - Array of question specs
+ * @returns {HTMLElement} Quiz container element
+ */
+function createQuiz(title, questions) {
+  const container = document.createElement("div");
+  container.className = "quiz-section";
+
+  const heading = document.createElement("h2");
+  heading.textContent = t(title);
+  container.appendChild(heading);
+
+  const intro = document.createElement("p");
+  intro.className = "quiz-intro";
+  intro.textContent = "Answer each question before revealing the result. The goal is to test your prediction, not your memory.";
+  container.appendChild(intro);
+
+  for (const q of questions) {
+    container.appendChild(createQuestionElement(q));
+  }
+
+  onModeChange(() => {
+    heading.textContent = t(title);
+  });
+
+  return container;
+}
+
+/**
+ * Create a single question element.
+ *
+ * @param {QuizQuestion} q - Question specification
+ * @returns {HTMLElement} Question element
+ */
+function createQuestionElement(q) {
+  const questionDiv = document.createElement("div");
+  questionDiv.className = "quiz-question";
+  questionDiv.id = `quiz-${q.id}`;
+
+  // Misconception target
+  const misconceptionTag = document.createElement("div");
+  misconceptionTag.className = "quiz-misconception-tag";
+  misconceptionTag.textContent = `Tests: ${t(q.misconception)}`;
+
+  // Question text
+  const questionText = document.createElement("p");
+  questionText.className = "quiz-question-text";
+  questionText.textContent = t(q.question);
+
+  // Options
+  const optionsDiv = document.createElement("div");
+  optionsDiv.className = "quiz-options";
+
+  let selectedValue = null;
+  let isAnswered = false;
+
+  const optionBtns = [];
+  for (const opt of q.options) {
+    const btn = document.createElement("button");
+    btn.className = "quiz-option";
+    btn.textContent = t(opt.label);
+    btn.dataset.value = opt.value;
+
+    btn.addEventListener("click", () => {
+      // Deselect previous
+      optionsDiv.querySelectorAll(".quiz-option").forEach((b) => {
+        b.classList.remove("selected");
+      });
+      btn.classList.add("selected");
+      selectedValue = opt.value;
+      submitBtn.disabled = false;
+    });
+
+    optionBtns.push(btn);
+    optionsDiv.appendChild(btn);
+  }
+
+  // Submit button
+  const submitBtn = document.createElement("button");
+  submitBtn.className = "quiz-submit";
+  submitBtn.textContent = "Check answer";
+  submitBtn.disabled = true;
+
+  // Feedback area
+  const feedbackDiv = document.createElement("div");
+  feedbackDiv.className = "quiz-feedback";
+  feedbackDiv.style.display = "none";
+
+  function renderFeedback() {
+    if (!isAnswered) return;
+
+    const isCorrect = selectedValue === q.correctValue;
+    feedbackDiv.className = `quiz-feedback ${isCorrect ? "correct" : "incorrect"}`;
+
+    if (isCorrect) {
+      feedbackDiv.innerHTML = `
+        <div class="feedback-header">Correct.</div>
+        <div class="feedback-explanation">${t(q.explanation)}</div>
+      `;
+    } else {
+      const wrongExp = t(q.wrongExplanations[selectedValue]) || "This answer reflects a common misunderstanding of the mechanism.";
+      const correctLabel = t(q.options.find((o) => o.value === q.correctValue).label);
+      feedbackDiv.innerHTML = `
+        <div class="feedback-header">Incorrect.</div>
+        <div class="feedback-wrong-reason">${wrongExp}</div>
+        <div class="feedback-correct">The correct answer: ${correctLabel}</div>
+        <div class="feedback-explanation">${t(q.explanation)}</div>
+      `;
+    }
+  }
+
+  submitBtn.addEventListener("click", () => {
+    if (!selectedValue) return;
+
+    isAnswered = true;
+    feedbackDiv.style.display = "block";
+    renderFeedback();
+
+    // Disable further interaction
+    submitBtn.disabled = true;
+    optionsDiv.querySelectorAll(".quiz-option").forEach((b) => {
+      b.disabled = true;
+      if (b.dataset.value === q.correctValue) {
+        b.classList.add("correct-answer");
+      }
+    });
+  });
+
+  // Re-render text when jargon mode changes
+  onModeChange(() => {
+    misconceptionTag.textContent = `Tests: ${t(q.misconception)}`;
+    questionText.textContent = t(q.question);
+    optionBtns.forEach((btn, i) => {
+      btn.textContent = t(q.options[i].label);
+    });
+    renderFeedback();
+  });
+
+  questionDiv.appendChild(misconceptionTag);
+  questionDiv.appendChild(questionText);
+  questionDiv.appendChild(optionsDiv);
+  questionDiv.appendChild(submitBtn);
+  questionDiv.appendChild(feedbackDiv);
+
+  return questionDiv;
+}
+
+/**
+ * Create a prediction quiz: learner predicts an outcome,
+ * then the visualization reveals the actual result.
+ *
+ * @param {object} opts
+ * @param {string} opts.id - Unique ID
+ * @param {string|{jargon: string, plain: string}} opts.prompt - What the learner should predict
+ * @param {Array<{label: string|{jargon: string, plain: string}, value: string}>} opts.options - Prediction choices
+ * @param {function} opts.onPredict - Callback(selectedValue) when prediction is made
+ * @param {string|{jargon: string, plain: string}} opts.misconception - What misconception this tests
+ * @returns {{element: HTMLElement, reveal: function(correctValue: string, explanation: string|{jargon: string, plain: string})}}
+ */
+function createPredictionQuiz(opts) {
+  const { id, prompt, options, onPredict, misconception } = opts;
+
+  const container = document.createElement("div");
+  container.className = "quiz-prediction";
+  container.id = `predict-${id}`;
+
+  const promptEl = document.createElement("p");
+  promptEl.className = "prediction-prompt";
+  promptEl.textContent = t(prompt);
+  container.appendChild(promptEl);
+
+  const optionsDiv = document.createElement("div");
+  optionsDiv.className = "quiz-options";
+
+  let selectedValue = null;
+  let revealData = null;
+
+  const optionBtns = [];
+  for (const opt of options) {
+    const btn = document.createElement("button");
+    btn.className = "quiz-option";
+    btn.textContent = t(opt.label);
+    btn.dataset.value = opt.value;
+
+    btn.addEventListener("click", () => {
+      optionsDiv.querySelectorAll(".quiz-option").forEach((b) => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      selectedValue = opt.value;
+      confirmBtn.disabled = false;
+    });
+
+    optionBtns.push(btn);
+    optionsDiv.appendChild(btn);
+  }
+
+  const confirmBtn = document.createElement("button");
+  confirmBtn.className = "quiz-submit";
+  confirmBtn.textContent = "Lock in prediction";
+  confirmBtn.disabled = true;
+
+  const feedbackDiv = document.createElement("div");
+  feedbackDiv.className = "quiz-feedback";
+  feedbackDiv.style.display = "none";
+
+  function renderRevealFeedback() {
+    if (!revealData) return;
+    const { correctValue, explanation } = revealData;
+    const isCorrect = selectedValue === correctValue;
+    feedbackDiv.className = `quiz-feedback ${isCorrect ? "correct" : "incorrect"}`;
+
+    if (isCorrect) {
+      feedbackDiv.innerHTML = `
+        <div class="feedback-header">Your prediction was correct.</div>
+        <div class="feedback-explanation">${t(explanation)}</div>
+      `;
+    } else {
+      feedbackDiv.innerHTML = `
+        <div class="feedback-header">Your prediction was wrong.</div>
+        <div class="feedback-explanation">${t(explanation)}</div>
+        <div class="feedback-misconception">This question targets: ${t(misconception)}</div>
+      `;
+    }
+  }
+
+  confirmBtn.addEventListener("click", () => {
+    if (!selectedValue) return;
+    confirmBtn.disabled = true;
+    optionsDiv.querySelectorAll(".quiz-option").forEach((b) => { b.disabled = true; });
+    if (onPredict) onPredict(selectedValue);
+  });
+
+  container.appendChild(optionsDiv);
+  container.appendChild(confirmBtn);
+  container.appendChild(feedbackDiv);
+
+  // Re-render text when jargon mode changes
+  onModeChange(() => {
+    promptEl.textContent = t(prompt);
+    optionBtns.forEach((btn, i) => {
+      btn.textContent = t(options[i].label);
+    });
+    renderRevealFeedback();
+  });
+
+  function reveal(correctValue, explanation) {
+    revealData = { correctValue, explanation };
+    feedbackDiv.style.display = "block";
+    renderRevealFeedback();
+
+    optionsDiv.querySelectorAll(".quiz-option").forEach((b) => {
+      if (b.dataset.value === correctValue) b.classList.add("correct-answer");
+    });
+  }
+
+  return { element: container, reveal };
+}
+
+// === Lab code ===
+
+
+
+
+
+// --- Content ---
+    const CONTENT = {
+      title: {
+        layperson: "Borrowing to Invest: When You Get Forced Out",
+        tradfi: "Leverage and Liquidation Playground",
+        defi: "Leveraged Perps: When the Protocol Liquidates You"
+      },
+      intro: {
+        layperson: "When you borrow money to invest, your gains and losses are multiplied. If prices move against you far enough, your position is automatically closed and you lose your money. This lab shows how the path prices take matters, not just where they end up.",
+        tradfi: "Explore how leverage amplifies returns and losses, and how liquidation depends on the price path, not just the endpoint.",
+        defi: "Explore how leveraged perpetual positions amplify PnL and how on-chain liquidation engines (Aave, GMX, dYdX) close undercollateralized positions. Liquidation is path-dependent: a wick that touches your liq price gets you rekt even if price recovers."
+      },
+      simplificationNote: {
+        layperson: "This model assumes prices move in small, random steps following a bell curve. Real markets have bigger surprises, clustered swings, and sudden jumps that this model does not capture. Extreme moves happen more often in reality than this simulation suggests.",
+        tradfi: "This model uses a geometric random walk with normal returns. Real markets exhibit fat tails, volatility clustering, and gaps. This understates extreme move frequency.",
+        defi: "This model uses a geometric random walk with normal returns. Crypto markets exhibit fatter tails than tradfi, volatility clustering, and frequent gaps from cascading liquidations. On-chain, oracle latency and MEV can trigger liquidations at different prices than expected."
+      },
+      sliderEquityLabel: {
+        layperson: "Your starting money",
+        tradfi: "Initial equity",
+        defi: "Collateral deposited"
+      },
+      sliderLeverageLabel: {
+        layperson: "Borrowing multiplier (how much you multiply your money)",
+        tradfi: "Leverage ratio",
+        defi: "Leverage multiplier"
+      },
+      sliderMaintenanceLabel: {
+        layperson: "Minimum balance before forced closure (%)",
+        tradfi: "Maintenance margin",
+        defi: "Maintenance margin (min collateral ratio before liquidation)"
+      },
+      sliderVolatilityLabel: {
+        layperson: "How much the price jumps around each year (%)",
+        tradfi: "Volatility (annual)",
+        defi: "Annualized vol"
+      },
+      buttonGenerate: {
+        layperson: "Generate new price path",
+        tradfi: "Generate new path",
+        defi: "Generate new path"
+      },
+      readoutPosition: {
+        layperson: "Total Amount in Play",
+        tradfi: "Position Size",
+        defi: "Notional Position Size"
+      },
+      readoutLiqChange: {
+        layperson: "Price Drop That Forces Closure",
+        tradfi: "Liquidation Price Change",
+        defi: "Distance to Liquidation"
+      },
+      readoutLiqPrice: {
+        layperson: "Price That Forces Closure",
+        tradfi: "Liquidation Price",
+        defi: "Liquidation Price"
+      },
+      chartPriceXAxis: {
+        layperson: "Time step",
+        tradfi: "Time step",
+        defi: "Time step"
+      },
+      chartPriceYAxis: {
+        layperson: "Price",
+        tradfi: "Price",
+        defi: "Mark Price"
+      },
+      chartEquityXAxis: {
+        layperson: "Time step",
+        tradfi: "Time step",
+        defi: "Time step"
+      },
+      chartEquityYAxis: {
+        layperson: "Your Balance ($)",
+        tradfi: "Equity ($)",
+        defi: "Collateral ($)"
+      },
+      annotationLiquidated: {
+        layperson: "Position forced closed",
+        tradfi: "Liquidated",
+        defi: "Rekt (liquidated)"
+      },
+      annotationLiquidatedStep: {
+        layperson: step => "Position forced closed (step " + step + ")",
+        tradfi: step => "Liquidated (step " + step + ")",
+        defi: step => "Liquidated by protocol (step " + step + ")"
+      },
+      quizTitle: {
+        layperson: "Check Your Understanding",
+        tradfi: "Check Your Understanding",
+        defi: "Check Your Understanding"
+      },
+      quiz1Question: {
+        layperson: "You borrow enough to control 20 times your own money in an investment. The price drops 3%. What happens to your money?",
+        tradfi: "You enter a 20x leveraged long position. The underlying drops 3%. What is your return on equity?",
+        defi: "You open a 20x long perp on ETH. The mark price drops 3%. What is your PnL as a percentage of collateral?"
+      },
+      quiz1Misconception: {
+        layperson: "People often underestimate how much borrowing multiplies even small price drops",
+        tradfi: "Leverage amplification is often underestimated for moderate moves",
+        defi: "Leverage amplification is often underestimated for moderate moves on perps"
+      },
+      quiz1Option3: {
+        layperson: "-3% (you lose 3%)",
+        tradfi: "-3%",
+        defi: "-3%"
+      },
+      quiz1Option20: {
+        layperson: "-20% (you lose 20%)",
+        tradfi: "-20%",
+        defi: "-20%"
+      },
+      quiz1Option60: {
+        layperson: "-60% (you lose 60%)",
+        tradfi: "-60%",
+        defi: "-60%"
+      },
+      quiz1Option100: {
+        layperson: "-100% (forced closed, you lose everything)",
+        tradfi: "-100% (liquidated)",
+        defi: "-100% (liquidated, collateral seized)"
+      },
+      quiz1Explanation: {
+        layperson: "Your loss equals your borrowing multiplier times the price drop: 20 times 3% = 60%. A 3% price drop sounds small, but when you have borrowed 20 times your money, that small drop wipes out 60% of what you put in. The multiplier works the same in both directions: gains and losses are both multiplied by 20.",
+        tradfi: "Return on equity = leverage * price change = 20 * (-3%) = -60%. A 3% price move, often considered small, destroys 60% of equity at 20x leverage. The amplification is linear and symmetric.",
+        defi: "PnL on collateral = leverage * mark price change = 20 * (-3%) = -60%. A 3% move on the underlying, common in crypto, destroys 60% of your posted collateral at 20x. On perp protocols like GMX or dYdX, this amplification is linear and symmetric."
+      },
+      quiz1Wrong3: {
+        layperson: "This would be your loss if you had not borrowed at all. But since you borrowed enough to control 20 times your money, your loss is also multiplied by 20.",
+        tradfi: "This would be the return without leverage. With 20x leverage, the return is amplified by the leverage factor.",
+        defi: "This would be the PnL on a 1x spot position. With 20x leverage on a perp, the PnL on collateral is amplified by the leverage factor."
+      },
+      quiz1Wrong20: {
+        layperson: "You might be mixing up the borrowing multiplier (20) with the actual loss. The loss is the multiplier times the price drop: 20 times 3% = 60%.",
+        tradfi: "You may be confusing the leverage ratio with the return. The return equals leverage times the price move: 20 * 3% = 60%.",
+        defi: "You may be confusing the leverage multiplier with the PnL. The collateral loss equals leverage times mark price move: 20 * 3% = 60%."
+      },
+      quiz1Wrong100: {
+        layperson: "Being forced closed depends on the minimum balance requirement. With these settings, you would need roughly a 4.7% price drop to be forced closed, not just 3%. You lose 60% but are not completely wiped out yet.",
+        tradfi: "Liquidation depends on the maintenance margin. At 5% maintenance margin with 20x leverage, liquidation occurs at approximately a 4.7% drop, not 3%.",
+        defi: "Liquidation depends on the maintenance margin set by the protocol. At 5% maintenance margin with 20x leverage, the liquidation engine triggers at approximately a 4.7% drop, not 3%. You lose 60% of collateral but are not fully liquidated yet."
+      },
+      quiz2Question: {
+        layperson: "If you borrow enough to control 50 times your money, and the minimum balance before forced closure is 2%, roughly how far does the price need to drop before you are forced out?",
+        tradfi: "At 50x leverage with 2% maintenance margin, approximately what price drop triggers liquidation?",
+        defi: "You open a 50x long perp with 2% maintenance margin. Approximately what mark price drop triggers liquidation by the protocol?"
+      },
+      quiz2Misconception: {
+        layperson: "With extreme borrowing, you get forced out much sooner than most people expect",
+        tradfi: "High leverage liquidation thresholds are closer to zero than people expect",
+        defi: "High leverage liquidation thresholds are tighter than most degens expect"
+      },
+      quiz2Option2: {
+        layperson: "About 2%",
+        tradfi: "About 2%",
+        defi: "About 2%"
+      },
+      quiz2Option5: {
+        layperson: "About 5%",
+        tradfi: "About 5%",
+        defi: "About 5%"
+      },
+      quiz2Option1: {
+        layperson: "About 1%",
+        tradfi: "About 1%",
+        defi: "About 1%"
+      },
+      quiz2Option10: {
+        layperson: "About 10%",
+        tradfi: "About 10%",
+        defi: "About 10%"
+      },
+      quiz2Explanation: {
+        layperson: "When you borrow enough to control 50 times your money, you only put up 1/50 = 2% of the total value yourself. With a 2% minimum balance requirement, even a tiny price drop of about 2% is enough to force you out. The more you borrow, the less room you have before the system closes your position automatically.",
+        tradfi: "At 50x leverage with 2% maintenance margin, liquidation occurs at approximately a 2% price drop. The formula: (1 - m*L) / (L*(m-1)) gives about -0.02. At extreme leverage, the liquidation threshold compresses to near the maintenance margin itself.",
+        defi: "At 50x leverage with 2% maintenance margin, the protocol liquidates at approximately a 2% mark price drop. Your initial margin is 1/50 = 2% of notional. At extreme leverage on perps, the liquidation threshold compresses to near the maintenance margin itself. On-chain, oracle latency can make this even tighter."
+      },
+      quiz2Wrong5: {
+        layperson: "With 50 times borrowing, a 5% drop would be far more than enough to force you out. You only put up 1/50 = 2% of the total value, so you are forced out well before the price drops 5%.",
+        tradfi: "At 50x leverage, you cannot survive a 5% drop. Your initial margin is only 1/50 = 2% of position value.",
+        defi: "At 50x on a perp, a 5% move against you would exceed your entire collateral. Your initial margin is only 1/50 = 2% of notional. The protocol liquidates well before 5%."
+      },
+      quiz2Wrong1: {
+        layperson: "A 1% drop would only force you out if you had borrowed even more or the minimum balance requirement were lower. With 50 times borrowing and a 2% minimum balance, the threshold is closer to a 2% drop.",
+        tradfi: "This would be the case for even higher leverage or lower maintenance margin. At 50x with 2% maintenance, the threshold is closer to 2%.",
+        defi: "This would apply at even higher leverage or a lower maintenance margin. At 50x with 2% maintenance on a perp protocol, the liquidation threshold is closer to 2%."
+      },
+      quiz2Wrong10: {
+        layperson: "This is far too optimistic. When you borrow 50 times your money, you only put up 2% of the total. A 10% drop would obliterate your position many times over. You are forced out long before that.",
+        tradfi: "This dramatically overestimates the buffer. At 50x leverage, your initial margin is only 2% of the position.",
+        defi: "This dramatically overestimates the buffer. At 50x on a perp, your collateral is only 2% of notional. A 10% move would mean 500% loss on collateral. The liquidation engine fires long before that."
+      },
+      quiz3Question: {
+        layperson: "Imagine two scenarios where the price ends up in the same place after 30 days. In Scenario A, the price drops 10% on day 5 then climbs back. In Scenario B, the price rises steadily. You have borrowed 10 times your money with a 5% minimum balance. Which statement is true?",
+        tradfi: "Two price paths both end at the same price after 30 days. Path A drops 10% on day 5 then recovers. Path B rises steadily. With 10x leverage and 5% maintenance margin, which statement is true?",
+        defi: "Two mark price paths both end at the same price after 30 days. Path A wicks down 10% on day 5 then recovers. Path B trends up steadily. You hold a 10x long perp with 5% maintenance margin. Which statement is true?"
+      },
+      quiz3Misconception: {
+        layperson: "Getting forced out depends on the journey the price takes, not just where it ends up",
+        tradfi: "Liquidation is path-dependent, not just endpoint-dependent",
+        defi: "Liquidation is path-dependent: a single wick can get you rekt even if price recovers"
+      },
+      quiz3OptionSame: {
+        layperson: "Both scenarios end with the same balance",
+        tradfi: "Both paths produce the same final equity",
+        defi: "Both paths produce the same final collateral value"
+      },
+      quiz3OptionPathDep: {
+        layperson: "Scenario A may be forced closed during the dip, even though the price recovers later",
+        tradfi: "Path A may be liquidated even though the price recovers",
+        defi: "Path A may be liquidated by the protocol during the wick, even though price recovers"
+      },
+      quiz3OptionBRisky: {
+        layperson: "Scenario B is riskier because it went up more",
+        tradfi: "Path B is riskier because it had more upside",
+        defi: "Path B is riskier because it had more upside exposure"
+      },
+      quiz3OptionNoEffect: {
+        layperson: "Borrowing does not change whether the path matters",
+        tradfi: "Leverage does not affect path dependency",
+        defi: "Leverage on perps does not affect path dependency"
+      },
+      quiz3Explanation: {
+        layperson: "Getting forced out depends on what happens along the way, not just the final price. If the price drops 10% on day 5, your 10x borrowing multiplier turns that into a 100% loss of your money, and the system closes your position immediately. After that, even though the price recovers, it does not matter because your position is already gone. You were forced out during the dip and cannot benefit from the recovery.",
+        tradfi: "Liquidation is path-dependent. If the price drops 10% on day 5, at 10x leverage the equity loss is 100%, triggering liquidation. The position is closed. The subsequent recovery does not matter because the position no longer exists. The final price is irrelevant once liquidation has occurred.",
+        defi: "Liquidation is path-dependent. If the mark price wicks down 10% on day 5, at 10x leverage the collateral loss is 100%, triggering the protocol liquidation engine. Your position is closed and collateral seized. The subsequent recovery is irrelevant because your position no longer exists. This is why stop-losses and active collateral management matter on perp protocols."
+      },
+      quiz3WrongSame: {
+        layperson: "This would be true only if there were no forced-closure mechanism. But when you borrow to invest, the system can close your position during a dip, so the path the price takes matters, not just where it ends.",
+        tradfi: "This would only be true without a liquidation mechanism. With leverage, the path matters because liquidation can terminate the position before recovery.",
+        defi: "This would only be true without a liquidation engine. On perp protocols, the liquidation mechanism can close your position during a wick before any recovery occurs."
+      },
+      quiz3WrongBRisky: {
+        layperson: "A steady rise is not riskier. The danger comes from sudden drops that trigger forced closure. Scenario B avoids this danger entirely because the price never dips.",
+        tradfi: "Steady upward moves are not 'riskier' in a leveraged context. Risk comes from adverse moves that trigger liquidation.",
+        defi: "Steady upward price action is not riskier on a long perp. Risk comes from adverse wicks that trigger the liquidation engine. Path B avoids this entirely."
+      },
+      quiz3WrongNoEffect: {
+        layperson: "Borrowing is exactly what makes the path matter. Without borrowing, you can wait for a recovery. With borrowing, if prices drop far enough at any point during the journey, the system forces you out and the recovery never helps you.",
+        tradfi: "Leverage directly creates path dependency through the liquidation mechanism. Without leverage, the endpoint determines the return. With leverage, any intermediate breach of the maintenance margin terminates the position.",
+        defi: "Leverage directly creates path dependency through the on-chain liquidation mechanism. Without leverage, you hold spot and can wait for recovery. With a leveraged perp, any intermediate breach of the maintenance margin triggers the protocol to liquidate your position. The recovery never helps you."
+      }
+    };
+
+    // --- Constants ---
+    const ENTRY_PRICE = 100;
+    const STEPS = 60;
+
+    // --- Toggle button ---
+    document.querySelector('nav').appendChild(createModeSelector());
+
+    // --- Controls ---
+    const sliderPanel = createSliderPanel("Parameters", [
+      {
+        id: "equity",
+        label: t(CONTENT.sliderEquityLabel),
+        min: 100,
+        max: 100000,
+        step: 100,
+        value: 10000,
+        unit: "",
+        format: v => "$" + v.toLocaleString()
+      },
+      {
+        id: "leverage",
+        label: t(CONTENT.sliderLeverageLabel),
+        min: 1,
+        max: 100,
+        step: 1,
+        value: 10,
+        unit: "x"
+      },
+      {
+        id: "maintenance",
+        label: t(CONTENT.sliderMaintenanceLabel),
+        min: 1,
+        max: 50,
+        step: 1,
+        value: 5,
+        unit: "",
+        format: v => v + "%"
+      },
+      {
+        id: "volatility",
+        label: t(CONTENT.sliderVolatilityLabel),
+        min: 5,
+        max: 150,
+        step: 1,
+        value: 30,
+        unit: "",
+        format: v => v + "%"
+      }
+    ], () => runSimulation());
+
+    const controlsEl = document.getElementById("controls");
+    controlsEl.appendChild(sliderPanel.element);
+
+    const generateBtn = document.createElement("button");
+    generateBtn.className = "action-btn";
+    generateBtn.textContent = t(CONTENT.buttonGenerate);
+    generateBtn.addEventListener("click", () => runSimulation());
+    controlsEl.appendChild(generateBtn);
+
+    // --- Readout ---
+    const readoutEl = document.getElementById("readout");
+
+    function createReadoutItem(label, id) {
+      const item = document.createElement("div");
+      item.className = "readout-item";
+      item.innerHTML = `<div class="readout-label">${label}</div><div class="readout-value" id="${id}">--</div>`;
+      return item;
+    }
+
+    function buildReadouts() {
+      readoutEl.innerHTML = "";
+      readoutEl.appendChild(createReadoutItem(t(CONTENT.readoutPosition), "ro-position"));
+      readoutEl.appendChild(createReadoutItem(t(CONTENT.readoutLiqChange), "ro-liq-change"));
+      readoutEl.appendChild(createReadoutItem(t(CONTENT.readoutLiqPrice), "ro-liq-price"));
+    }
+
+    buildReadouts();
+
+    function updateReadouts(equity, leverage, maintenance) {
+      const pos = positionSize(equity, leverage);
+      const liqChange = liquidationPriceChange(leverage, maintenance);
+      const liqPx = liquidationPrice(ENTRY_PRICE, leverage, maintenance);
+
+      const roPosition = document.getElementById("ro-position");
+      roPosition.textContent = "$" + pos.toLocaleString();
+
+      const roLiqChange = document.getElementById("ro-liq-change");
+      roLiqChange.textContent = (liqChange * 100).toFixed(2) + "%";
+      roLiqChange.className = "readout-value danger";
+
+      const roLiqPrice = document.getElementById("ro-liq-price");
+      roLiqPrice.textContent = "$" + liqPx.toFixed(2);
+      roLiqPrice.className = "readout-value danger";
+    }
+
+    // --- Simulation ---
+    function runSimulation() {
+      const vals = sliderPanel.getValues();
+      const equity = vals.equity;
+      const leverage = vals.leverage;
+      const maintenance = vals.maintenance / 100;
+      const volatility = vals.volatility / 100;
+
+      updateReadouts(equity, leverage, maintenance);
+
+      const prices = generatePricePath(ENTRY_PRICE, STEPS, volatility, 0, 1 / 252);
+      const result = equityPath(prices, equity, leverage, maintenance);
+
+      const liqPx = liquidationPrice(ENTRY_PRICE, leverage, maintenance);
+      const steps = Array.from({ length: prices.length }, (_, i) => i);
+
+      drawPriceChart(steps, prices, liqPx, result.liquidatedAt);
+      drawEquityChart(steps, result.equities, equity, result.liquidatedAt);
+    }
+
+    // --- Price chart ---
+    function drawPriceChart(steps, prices, liqPx, liquidatedAt) {
+      const canvas = document.getElementById("chart-price");
+      const chart = createChart(canvas);
+
+      const xMin = 0;
+      const xMax = steps[steps.length - 1];
+      const allYVals = [...prices, liqPx];
+      const yMin = Math.min(...allYVals) * 0.95;
+      const yMax = Math.max(...allYVals) * 1.05;
+
+      chart.setRange([xMin, xMax], [yMin, yMax]);
+      chart.clear();
+      chart.drawAxes(
+        t(CONTENT.chartPriceXAxis),
+        t(CONTENT.chartPriceYAxis),
+        autoTicks(xMin, xMax, 6),
+        autoTicks(yMin, yMax, 5)
+      );
+
+      // Liquidation price threshold
+      chart.drawHorizontalLine(liqPx, chart.colors.danger, true);
+
+      // Price path
+      chart.drawLine(steps, prices, chart.colors.primary);
+
+      // Liquidation marker
+      if (liquidatedAt !== null) {
+        chart.drawMarker(liquidatedAt, prices[liquidatedAt], chart.colors.danger, 5);
+        const annotationFn = CONTENT.annotationLiquidatedStep[getMode()];
+        chart.drawAnnotation(
+          liquidatedAt,
+          prices[liquidatedAt],
+          annotationFn(liquidatedAt),
+          chart.colors.danger
+        );
+      }
+    }
+
+    // --- Equity chart ---
+    function drawEquityChart(steps, equities, initialEquity, liquidatedAt) {
+      const canvas = document.getElementById("chart-equity");
+      const chart = createChart(canvas);
+
+      const xMin = 0;
+      const xMax = steps[steps.length - 1];
+      const eqMin = Math.min(...equities, 0);
+      const eqMax = Math.max(...equities, initialEquity) * 1.1;
+      const yMin = eqMin < 0 ? eqMin * 1.1 : -initialEquity * 0.1;
+      const yMax = eqMax;
+
+      chart.setRange([xMin, xMax], [yMin, yMax]);
+      chart.clear();
+      chart.drawAxes(
+        t(CONTENT.chartEquityXAxis),
+        t(CONTENT.chartEquityYAxis),
+        autoTicks(xMin, xMax, 6),
+        autoTicks(yMin, yMax, 5)
+      );
+
+      // Zero line
+      chart.drawHorizontalLine(0, chart.colors.zero, true);
+
+      // Initial equity reference
+      chart.drawHorizontalLine(initialEquity, chart.colors.tertiary, true);
+
+      // Equity path
+      chart.drawLine(steps, equities, chart.colors.primary);
+
+      // Liquidation marker
+      if (liquidatedAt !== null) {
+        chart.drawMarker(liquidatedAt, equities[liquidatedAt], chart.colors.danger, 5);
+        chart.drawAnnotation(
+          liquidatedAt,
+          equities[liquidatedAt],
+          t(CONTENT.annotationLiquidated),
+          chart.colors.danger
+        );
+      }
+    }
+
+    // --- Quiz ---
+    const quizEl = createQuiz(t(CONTENT.quizTitle), [
+      {
+        id: "lev-amplification",
+        question: t(CONTENT.quiz1Question),
+        misconception: t(CONTENT.quiz1Misconception),
+        options: [
+          { label: t(CONTENT.quiz1Option3), value: "3" },
+          { label: t(CONTENT.quiz1Option20), value: "20" },
+          { label: t(CONTENT.quiz1Option60), value: "60" },
+          { label: t(CONTENT.quiz1Option100), value: "100" }
+        ],
+        correctValue: "60",
+        explanation: t(CONTENT.quiz1Explanation),
+        wrongExplanations: {
+          "3": t(CONTENT.quiz1Wrong3),
+          "20": t(CONTENT.quiz1Wrong20),
+          "100": t(CONTENT.quiz1Wrong100)
+        }
+      },
+      {
+        id: "lev-liquidation",
+        question: t(CONTENT.quiz2Question),
+        misconception: t(CONTENT.quiz2Misconception),
+        options: [
+          { label: t(CONTENT.quiz2Option2), value: "2pct" },
+          { label: t(CONTENT.quiz2Option5), value: "5pct" },
+          { label: t(CONTENT.quiz2Option1), value: "1pct" },
+          { label: t(CONTENT.quiz2Option10), value: "10pct" }
+        ],
+        correctValue: "2pct",
+        explanation: t(CONTENT.quiz2Explanation),
+        wrongExplanations: {
+          "5pct": t(CONTENT.quiz2Wrong5),
+          "1pct": t(CONTENT.quiz2Wrong1),
+          "10pct": t(CONTENT.quiz2Wrong10)
+        }
+      },
+      {
+        id: "lev-path-dep",
+        question: t(CONTENT.quiz3Question),
+        misconception: t(CONTENT.quiz3Misconception),
+        options: [
+          { label: t(CONTENT.quiz3OptionSame), value: "same" },
+          { label: t(CONTENT.quiz3OptionPathDep), value: "path-dep" },
+          { label: t(CONTENT.quiz3OptionBRisky), value: "b-risky" },
+          { label: t(CONTENT.quiz3OptionNoEffect), value: "no-effect" }
+        ],
+        correctValue: "path-dep",
+        explanation: t(CONTENT.quiz3Explanation),
+        wrongExplanations: {
+          "same": t(CONTENT.quiz3WrongSame),
+          "b-risky": t(CONTENT.quiz3WrongBRisky),
+          "no-effect": t(CONTENT.quiz3WrongNoEffect)
+        }
+      }
+    ]);
+
+    document.getElementById("quiz-container").appendChild(quizEl);
+
+    // --- Mode change handler ---
+    onModeChange(() => {
+      // Update title and intro
+      document.getElementById("lab-title").textContent = t(CONTENT.title);
+      document.getElementById("lab-intro").textContent = t(CONTENT.intro);
+
+      // Update simplification note
+      document.getElementById("simplification-note").textContent = t(CONTENT.simplificationNote);
+
+      // Update button text
+      generateBtn.textContent = t(CONTENT.buttonGenerate);
+
+      // Update slider labels
+      const sliderLabels = sliderPanel.element.querySelectorAll(".slider-label");
+      const labelKeys = [
+        CONTENT.sliderEquityLabel,
+        CONTENT.sliderLeverageLabel,
+        CONTENT.sliderMaintenanceLabel,
+        CONTENT.sliderVolatilityLabel
+      ];
+      sliderLabels.forEach((el, i) => {
+        if (labelKeys[i]) el.textContent = t(labelKeys[i]);
+      });
+
+      // Rebuild readouts with new labels
+      buildReadouts();
+
+      // Redraw charts with new axis labels and annotations, and refresh readout values
+      runSimulation();
+
+      // Rebuild quiz with new text
+      const quizContainer = document.getElementById("quiz-container");
+      quizContainer.innerHTML = "";
+      const newQuizEl = createQuiz(t(CONTENT.quizTitle), [
+        {
+          id: "lev-amplification",
+          question: t(CONTENT.quiz1Question),
+          misconception: t(CONTENT.quiz1Misconception),
+          options: [
+            { label: t(CONTENT.quiz1Option3), value: "3" },
+            { label: t(CONTENT.quiz1Option20), value: "20" },
+            { label: t(CONTENT.quiz1Option60), value: "60" },
+            { label: t(CONTENT.quiz1Option100), value: "100" }
+          ],
+          correctValue: "60",
+          explanation: t(CONTENT.quiz1Explanation),
+          wrongExplanations: {
+            "3": t(CONTENT.quiz1Wrong3),
+            "20": t(CONTENT.quiz1Wrong20),
+            "100": t(CONTENT.quiz1Wrong100)
+          }
+        },
+        {
+          id: "lev-liquidation",
+          question: t(CONTENT.quiz2Question),
+          misconception: t(CONTENT.quiz2Misconception),
+          options: [
+            { label: t(CONTENT.quiz2Option2), value: "2pct" },
+            { label: t(CONTENT.quiz2Option5), value: "5pct" },
+            { label: t(CONTENT.quiz2Option1), value: "1pct" },
+            { label: t(CONTENT.quiz2Option10), value: "10pct" }
+          ],
+          correctValue: "2pct",
+          explanation: t(CONTENT.quiz2Explanation),
+          wrongExplanations: {
+            "5pct": t(CONTENT.quiz2Wrong5),
+            "1pct": t(CONTENT.quiz2Wrong1),
+            "10pct": t(CONTENT.quiz2Wrong10)
+          }
+        },
+        {
+          id: "lev-path-dep",
+          question: t(CONTENT.quiz3Question),
+          misconception: t(CONTENT.quiz3Misconception),
+          options: [
+            { label: t(CONTENT.quiz3OptionSame), value: "same" },
+            { label: t(CONTENT.quiz3OptionPathDep), value: "path-dep" },
+            { label: t(CONTENT.quiz3OptionBRisky), value: "b-risky" },
+            { label: t(CONTENT.quiz3OptionNoEffect), value: "no-effect" }
+          ],
+          correctValue: "path-dep",
+          explanation: t(CONTENT.quiz3Explanation),
+          wrongExplanations: {
+            "same": t(CONTENT.quiz3WrongSame),
+            "b-risky": t(CONTENT.quiz3WrongBRisky),
+            "no-effect": t(CONTENT.quiz3WrongNoEffect)
+          }
+        }
+      ]);
+      quizContainer.appendChild(newQuizEl);
+    });
+
+    // --- Init ---
+    document.getElementById("lab-title").textContent = t(CONTENT.title);
+    document.getElementById("lab-intro").textContent = t(CONTENT.intro);
+    document.getElementById("simplification-note").textContent = t(CONTENT.simplificationNote);
+    runSimulation();
+  </script>
+
+</body>
+</html>

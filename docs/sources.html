@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sources - Interactive Mechanism Labs</title>
+  <link rel="stylesheet" href="../site/style.css">
+</head>
+<body>
+  <nav>
+    <a href="../site/index.html">Home</a>
+    <a href="../labs/drawdown-recovery/index.html">Drawdown & Recovery</a>
+    <a href="../labs/volatility/index.html">Volatility</a>
+    <a href="../labs/order-book/index.html">Order Book</a>
+    <a href="../labs/leverage-liquidation/index.html">Leverage & Liquidation</a>
+    <a href="../labs/yield-curve/index.html">Yield Curve</a>
+    <a href="../labs/bond-duration/index.html">Bond Duration</a>
+    <a href="../labs/options-payoff/index.html">Option Payoff</a>
+    <a href="../labs/put-call-parity/index.html">Put-Call Parity</a>
+    <a href="../labs/dca-vs-lump-sum/index.html">DCA vs Lump Sum</a>
+    <a href="methods.html">Methods</a>
+    <a href="sources.html">Sources</a>
+  </nav>
+
+  <h1>Sources</h1>
+
+  <p>
+    All formulas and mechanisms are drawn from standard references.
+    No blogs are cited as authoritative sources.
+  </p>
+
+  <h2>Foundational Texts</h2>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      Hull, John C. <em>Options, Futures, and Other Derivatives</em>.
+      10th edition. Pearson, 2018.
+      Used for: Black-Scholes pricing, option Greeks, margin mechanics,
+      and general derivatives framework.
+    </li>
+    <li>
+      Black, Fischer, and Myron Scholes. "The Pricing of Options and
+      Corporate Liabilities." <em>Journal of Political Economy</em>
+      81, no. 3 (1973): 637-654.
+      Used for: Original derivation of the Black-Scholes formula.
+    </li>
+    <li>
+      Merton, Robert C. "Theory of Rational Option Pricing."
+      <em>Bell Journal of Economics and Management Science</em>
+      4, no. 1 (1973): 141-183.
+      Used for: Extensions to Black-Scholes, continuous-time framework.
+    </li>
+  </ul>
+
+  <h2>Fixed Income</h2>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      Fabozzi, Frank J. <em>Bond Markets, Analysis and Strategies</em>.
+      9th edition. Pearson, 2012.
+      Used for: Bond pricing formulas, duration and convexity definitions,
+      yield curve analysis.
+    </li>
+    <li>
+      Tuckman, Bruce, and Angel Serrano. <em>Fixed Income Securities:
+      Tools for Today's Markets</em>. 3rd edition. Wiley, 2011.
+      Used for: Modified duration derivation, price-yield relationship,
+      term structure models.
+    </li>
+  </ul>
+
+  <h2>Risk and Drawdown</h2>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      Magdon-Ismail, Malik, and Amir Atiya. "Maximum Drawdown."
+      <em>Risk Magazine</em>, October 2004.
+      Used for: Drawdown measurement methodology, peak-to-trough definitions.
+    </li>
+    <li>
+      Lo, Andrew W. "Risk Management for Hedge Funds: Introduction
+      and Overview." <em>Financial Analysts Journal</em> 57, no. 6 (2001).
+      Used for: Drawdown as a risk measure, recovery analysis framework.
+    </li>
+  </ul>
+
+  <h2>Market Microstructure</h2>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      Harris, Larry. <em>Trading and Exchanges: Market Microstructure
+      for Practitioners</em>. Oxford University Press, 2003.
+      Used for: Order book mechanics, bid-ask spread decomposition,
+      market impact and slippage.
+    </li>
+    <li>
+      Coinbase Exchange API. "Get Product Book" endpoint (public, no auth).
+      Used for: Real-time order book snapshot data (level 2, top 50 levels).
+    </li>
+  </ul>
+
+  <h2>Data Sources</h2>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      Yahoo Finance (via yfinance library). Historical daily close prices
+      for S&P 500 (^GSPC), Nasdaq Composite (^IXIC), Bitcoin (BTC-USD),
+      Nikkei 225 (^N225), and bond ETFs (SHY, IEF, TLT).
+    </li>
+    <li>
+      Federal Reserve Bank of St. Louis (FRED). Constant maturity Treasury
+      rates: DGS1MO, DGS3MO, DGS6MO, DGS1, DGS2, DGS3, DGS5, DGS7,
+      DGS10, DGS20, DGS30.
+    </li>
+    <li>
+      NBER Business Cycle Dating Committee. US business cycle expansion
+      and contraction dates.
+    </li>
+  </ul>
+
+  <h2>Exchange Documentation</h2>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      CME Group. "Performance Bond / Margin Requirements."
+      Used for: Margin calculation mechanics, maintenance margin definitions.
+    </li>
+    <li>
+      FINRA. "Regulation T: Credit by Brokers and Dealers."
+      Used for: Initial margin requirements, margin call procedures.
+    </li>
+    <li>
+      OCC (Options Clearing Corporation). "Characteristics and Risks
+      of Standardized Options."
+      Used for: Option contract specifications, exercise mechanics,
+      and risk disclosures.
+    </li>
+  </ul>
+
+  <h2>Numerical Methods</h2>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      Abramowitz, Milton, and Irene A. Stegun, eds.
+      <em>Handbook of Mathematical Functions</em>. Dover, 1964.
+      Used for: Cumulative normal distribution approximation (formula 26.2.17).
+    </li>
+    <li>
+      Box, G. E. P., and Mervin E. Muller. "A Note on the Generation
+      of Random Normal Deviates." <em>Annals of Mathematical Statistics</em>
+      29, no. 2 (1958): 610-611.
+      Used for: Box-Muller transform for generating normal random variates
+      in price path simulation.
+    </li>
+  </ul>
+
+  <h2>Learning Science</h2>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      Brown, Peter C., Henry L. Roediger III, and Mark A. McDaniel.
+      <em>Make It Stick: The Science of Successful Learning</em>.
+      Harvard University Press, 2014.
+      Used for: Quiz-first learning design, retrieval practice methodology.
+    </li>
+    <li>
+      Cairo, Alberto. <em>The Truthful Art: Data, Charts, and Maps
+      for Communication</em>. New Riders, 2016.
+      Used for: Chart design principles, minimal ink, axis labeling.
+    </li>
+    <li>
+      Moggridge, Bill. <em>Designing Interactions</em>. MIT Press, 2007.
+      Used for: Interaction design principles, immediate feedback loops.
+    </li>
+  </ul>
+
+  <h2>Formula Attribution</h2>
+
+  <h3>Leverage and Liquidation</h3>
+  <table style="width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: 0.9rem;">
+    <thead>
+      <tr style="border-bottom: 2px solid var(--color-border); text-align: left;">
+        <th style="padding: 0.5rem;">Formula</th>
+        <th style="padding: 0.5rem;">Source</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;"><code>position = equity * leverage</code></td>
+        <td style="padding: 0.5rem;">Hull (2018), Ch. 2; standard margin definition</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;"><code>ROE = leverage * price_change</code></td>
+        <td style="padding: 0.5rem;">Hull (2018), Ch. 2; linear amplification property</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Liquidation threshold derivation</td>
+        <td style="padding: 0.5rem;">CME margin requirements; FINRA Reg T</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Geometric random walk</td>
+        <td style="padding: 0.5rem;">Hull (2018), Ch. 14; standard GBM discretization</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Option Payoff</h3>
+  <table style="width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: 0.9rem;">
+    <thead>
+      <tr style="border-bottom: 2px solid var(--color-border); text-align: left;">
+        <th style="padding: 0.5rem;">Formula</th>
+        <th style="padding: 0.5rem;">Source</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Black-Scholes call/put pricing</td>
+        <td style="padding: 0.5rem;">Black and Scholes (1973); Hull (2018), Ch. 15</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Put-call parity</td>
+        <td style="padding: 0.5rem;">Merton (1973); Hull (2018), Ch. 11</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Theta (time decay)</td>
+        <td style="padding: 0.5rem;">Hull (2018), Ch. 19; partial derivative of BS w.r.t. T</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Normal CDF approximation</td>
+        <td style="padding: 0.5rem;">Abramowitz and Stegun (1964), formula 26.2.17</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Drawdown and Recovery</h3>
+  <table style="width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: 0.9rem;">
+    <thead>
+      <tr style="border-bottom: 2px solid var(--color-border); text-align: left;">
+        <th style="padding: 0.5rem;">Formula</th>
+        <th style="padding: 0.5rem;">Source</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;"><code>required_gain = loss / (1 - loss)</code></td>
+        <td style="padding: 0.5rem;">Standard recovery asymmetry; Lo (2001)</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;"><code>drawdown = (peak - price) / peak</code></td>
+        <td style="padding: 0.5rem;">Magdon-Ismail and Atiya (2004)</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Peak-to-trough-to-recovery episode detection</td>
+        <td style="padding: 0.5rem;">Standard drawdown analysis; Lo (2001)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Yield Curve</h3>
+  <table style="width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: 0.9rem;">
+    <thead>
+      <tr style="border-bottom: 2px solid var(--color-border); text-align: left;">
+        <th style="padding: 0.5rem;">Concept</th>
+        <th style="padding: 0.5rem;">Source</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Constant maturity Treasury rates</td>
+        <td style="padding: 0.5rem;">Federal Reserve (FRED); H.15 Statistical Release</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">10Y-2Y spread as recession indicator</td>
+        <td style="padding: 0.5rem;">Estrella and Mishkin (1996), Federal Reserve Bank of NY</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Recession dating</td>
+        <td style="padding: 0.5rem;">NBER Business Cycle Dating Committee</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Order Book Dynamics</h3>
+  <table style="width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: 0.9rem;">
+    <thead>
+      <tr style="border-bottom: 2px solid var(--color-border); text-align: left;">
+        <th style="padding: 0.5rem;">Concept</th>
+        <th style="padding: 0.5rem;">Source</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Bid-ask spread mechanics</td>
+        <td style="padding: 0.5rem;">Harris (2003), Ch. 4-6</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Market impact / slippage</td>
+        <td style="padding: 0.5rem;">Harris (2003), Ch. 11; standard market microstructure</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Depth chart visualization</td>
+        <td style="padding: 0.5rem;">Standard exchange UI convention; Coinbase API docs</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Bond Duration</h3>
+  <table style="width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: 0.9rem;">
+    <thead>
+      <tr style="border-bottom: 2px solid var(--color-border); text-align: left;">
+        <th style="padding: 0.5rem;">Formula</th>
+        <th style="padding: 0.5rem;">Source</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;"><code>P = sum(C/(1+y)^t) + F/(1+y)^n</code></td>
+        <td style="padding: 0.5rem;">Fabozzi (2012), Ch. 2; Tuckman (2011), Ch. 1</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Macaulay duration</td>
+        <td style="padding: 0.5rem;">Fabozzi (2012), Ch. 4; weighted average time of cash flows</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;"><code>D_mod = D_mac / (1 + y/freq)</code></td>
+        <td style="padding: 0.5rem;">Tuckman (2011), Ch. 4; Hull (2018), Ch. 4</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;"><code>dP/P = -D_mod*dy + 0.5*C*dy^2</code></td>
+        <td style="padding: 0.5rem;">Fabozzi (2012), Ch. 4; duration-convexity approximation</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Volatility</h3>
+  <table style="width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: 0.9rem;">
+    <thead>
+      <tr style="border-bottom: 2px solid var(--color-border); text-align: left;">
+        <th style="padding: 0.5rem;">Concept</th>
+        <th style="padding: 0.5rem;">Source</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Annualized volatility = daily std * sqrt(252)</td>
+        <td style="padding: 0.5rem;">Hull (2018), Ch. 15; standard annualization convention</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Fat tails / leptokurtosis</td>
+        <td style="padding: 0.5rem;">Mandelbrot (1963); Cont (2001), "Empirical properties of asset returns"</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Volatility clustering</td>
+        <td style="padding: 0.5rem;">Engle (1982), ARCH model; Bollerslev (1986), GARCH model</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">QQ plot for normality assessment</td>
+        <td style="padding: 0.5rem;">Standard statistical diagnostic; Wilk and Gnanadesikan (1968)</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Put-Call Parity</h3>
+  <table style="width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: 0.9rem;">
+    <thead>
+      <tr style="border-bottom: 2px solid var(--color-border); text-align: left;">
+        <th style="padding: 0.5rem;">Formula</th>
+        <th style="padding: 0.5rem;">Source</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;"><code>C - P = S - Ke^(-rT)</code></td>
+        <td style="padding: 0.5rem;">Stoll (1969); Merton (1973); Hull (2018), Ch. 11</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Synthetic position construction</td>
+        <td style="padding: 0.5rem;">Hull (2018), Ch. 11; rearrangement of parity identity</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Arbitrage enforcement of parity</td>
+        <td style="padding: 0.5rem;">Hull (2018), Ch. 11; Merton (1973)</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Forward price = Se^(rT)</td>
+        <td style="padding: 0.5rem;">Hull (2018), Ch. 5; cost of carry model</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>Dollar-Cost Averaging vs Lump Sum</h3>
+  <table style="width: 100%; border-collapse: collapse; margin-bottom: 1rem; font-size: 0.9rem;">
+    <thead>
+      <tr style="border-bottom: 2px solid var(--color-border); text-align: left;">
+        <th style="padding: 0.5rem;">Concept</th>
+        <th style="padding: 0.5rem;">Source</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">DCA produces harmonic mean purchase price</td>
+        <td style="padding: 0.5rem;">Standard result; Constantinides (1979)</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">Lump sum outperforms DCA ~2/3 of the time</td>
+        <td style="padding: 0.5rem;">Vanguard Research (2012), "Dollar-cost averaging just means taking risk later"</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">DCA as risk reduction vs return optimization</td>
+        <td style="padding: 0.5rem;">Statman (1995), "A Behavioral Framework for Dollar-Cost Averaging"</td>
+      </tr>
+      <tr style="border-bottom: 1px solid var(--color-border);">
+        <td style="padding: 0.5rem;">S&P 500 historical price data</td>
+        <td style="padding: 0.5rem;">Yahoo Finance (via yfinance); weekly sampled from daily closes</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <script type="module">
+    import { createModeSelector } from "../shared/i18n/jargon-toggle.js";
+    document.querySelector('nav').appendChild(createModeSelector());
+  </script>
+</body>
+</html>

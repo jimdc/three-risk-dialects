@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Methods - Interactive Mechanism Labs</title>
+  <link rel="stylesheet" href="../site/style.css">
+</head>
+<body>
+  <nav>
+    <a href="../site/index.html">Home</a>
+    <a href="../labs/drawdown-recovery/index.html">Drawdown & Recovery</a>
+    <a href="../labs/volatility/index.html">Volatility</a>
+    <a href="../labs/order-book/index.html">Order Book</a>
+    <a href="../labs/leverage-liquidation/index.html">Leverage & Liquidation</a>
+    <a href="../labs/yield-curve/index.html">Yield Curve</a>
+    <a href="../labs/bond-duration/index.html">Bond Duration</a>
+    <a href="../labs/options-payoff/index.html">Option Payoff</a>
+    <a href="../labs/put-call-parity/index.html">Put-Call Parity</a>
+    <a href="../labs/dca-vs-lump-sum/index.html">DCA vs Lump Sum</a>
+    <a href="methods.html">Methods</a>
+    <a href="sources.html">Sources</a>
+  </nav>
+
+  <h1>Methods</h1>
+
+  <h2>Why Interactivity</h2>
+  <p>
+    Financial mechanisms involve nonlinear relationships that verbal descriptions
+    cannot convey. A sentence like "leverage amplifies returns" is true but
+    insufficient. It does not produce the visceral recognition that a 5% price
+    move at 20x leverage destroys your entire position.
+  </p>
+  <p>
+    Interactive visualizations allow the learner to manipulate inputs and observe
+    outputs. The goal is not entertainment. The goal is to build accurate mental
+    models by exposing the learner to the full parameter space, including the
+    regions where intuition fails.
+  </p>
+  <p>
+    Research on learning (Brown, Roediger, McDaniel, "Make It Stick", 2014) shows
+    that retrieval practice and prediction are more effective than passive review.
+    Each lab asks the learner to predict outcomes before revealing them.
+  </p>
+
+  <h2>Quiz-First Learning</h2>
+  <p>
+    Quizzes in these labs are not assessments. They are learning tools. Each
+    question targets a specific misconception identified from common errors
+    in financial literacy surveys and classroom observation.
+  </p>
+  <p>
+    The predict-then-reveal format forces active engagement. When a prediction
+    is wrong, the explanation addresses the specific reasoning error, not just
+    the correct answer. This is more effective than presenting the correct
+    answer first and asking the learner to remember it.
+  </p>
+  <p>
+    Questions do not test definitions or vocabulary. They test whether the
+    learner can apply the mechanism to a novel scenario.
+  </p>
+
+  <h2>Model Limitations</h2>
+  <p>
+    All models in these labs are simplifications. The simplifications are
+    chosen to maximize pedagogical clarity, not realism. Specific limitations:
+  </p>
+
+  <h3>Leverage and Liquidation Lab</h3>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      Price paths use a geometric random walk with normally distributed returns.
+      Real market returns have fat tails (extreme moves are more frequent than
+      the model predicts) and volatility clustering (calm periods and volatile
+      periods alternate).
+    </li>
+    <li>
+      Liquidation is modeled as instantaneous at the maintenance margin breach.
+      Real liquidation involves partial fills, slippage, and auction mechanisms
+      that may result in worse execution than the threshold price.
+    </li>
+    <li>
+      Funding costs, borrowing rates, and exchange fees are not modeled.
+      These reduce effective returns in practice.
+    </li>
+    <li>
+      The model assumes continuous monitoring. Real systems check at discrete
+      intervals, meaning liquidation can occur at prices worse than the
+      theoretical threshold.
+    </li>
+  </ul>
+
+  <h3>Option Payoff Lab</h3>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      Option pricing uses Black-Scholes, which assumes constant volatility,
+      log-normal returns, and continuous hedging. Real markets exhibit
+      volatility smiles, stochastic volatility, and discrete hedging costs.
+    </li>
+    <li>
+      Only European-style options (exercise at expiration only) are modeled.
+      American options can be exercised early, which affects pricing,
+      particularly for puts and dividend-paying stocks.
+    </li>
+    <li>
+      Dividends are not modeled. For stocks paying dividends, call prices
+      are lower and put prices are higher than Black-Scholes predicts.
+    </li>
+    <li>
+      The risk-free rate is treated as constant. In practice, the term
+      structure of interest rates affects option pricing.
+    </li>
+    <li>
+      Transaction costs, bid-ask spreads, and liquidity effects are not
+      modeled. These are significant for retail option traders.
+    </li>
+  </ul>
+
+  <h3>Drawdown and Recovery Lab</h3>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      Price data is sampled weekly from daily closes. Intraday drawdowns
+      may be larger than what the weekly data shows.
+    </li>
+    <li>
+      Drawdowns are measured from running all-time highs, not from
+      arbitrary entry points. An investor's personal drawdown depends
+      on their entry date.
+    </li>
+    <li>
+      Recovery time is measured in trading weeks, not calendar time.
+      Weekends, holidays, and market closures are excluded.
+    </li>
+    <li>
+      The recovery asymmetry formula (required gain = loss / (1 - loss))
+      assumes no additional contributions or withdrawals during the
+      recovery period.
+    </li>
+  </ul>
+
+  <h3>Yield Curve Lab</h3>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      Yield data from FRED represents constant maturity Treasury rates,
+      which are interpolated from the most actively traded securities.
+      These are not yields of specific bonds.
+    </li>
+    <li>
+      Yield curves are sampled monthly. Daily and intraday curve movements
+      are not captured.
+    </li>
+    <li>
+      Recession dating follows NBER business cycle dates. NBER dates
+      recessions retrospectively, often months after they begin.
+    </li>
+    <li>
+      Yield curve inversion is a statistical leading indicator, not a
+      causal mechanism for recessions. The predictive relationship could
+      weaken or fail in the future.
+    </li>
+  </ul>
+
+  <h3>Order Book Lab</h3>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      Order book data is a single snapshot from Coinbase. Real order books
+      are dynamic: orders are placed, cancelled, and filled continuously.
+    </li>
+    <li>
+      Only the top 50 price levels each side are shown. Actual books may
+      have hundreds or thousands of levels.
+    </li>
+    <li>
+      Hidden orders (iceberg orders), dark pools, and order book spoofing
+      are not reflected. The visible book may not represent true liquidity.
+    </li>
+    <li>
+      Market order simulation assumes no time delay. In practice, the book
+      changes between order submission and execution.
+    </li>
+  </ul>
+
+  <h3>Bond Duration Lab</h3>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      Bond pricing assumes semiannual coupon payments, no credit risk
+      (government bonds), and a flat yield curve (same yield for all
+      maturities).
+    </li>
+    <li>
+      Modified duration provides a linear approximation. For large yield
+      changes, the convexity correction becomes important. The lab shows
+      both the linear and convexity-adjusted estimates.
+    </li>
+    <li>
+      Real bond ETFs (SHY, IEF, TLT) track indices of multiple bonds
+      with varying maturities and are rebalanced periodically. ETF prices
+      also reflect fund expenses and tracking error.
+    </li>
+    <li>
+      The 2022 rate hike comparison uses normalized ETF prices, which
+      do not account for coupon income reinvested within the funds.
+    </li>
+  </ul>
+
+  <h3>Volatility Lab</h3>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      Returns are computed from daily closing prices. Intraday volatility
+      and overnight gaps are not separately measured.
+    </li>
+    <li>
+      Rolling volatility uses a 20-day window, which smooths short-term
+      spikes. Different window lengths produce different volatility estimates.
+    </li>
+    <li>
+      The normal distribution comparison assumes i.i.d. returns, which real
+      markets violate (volatility clustering, autocorrelation). The QQ plot
+      reveals these departures but does not quantify them.
+    </li>
+    <li>
+      Fat tail count uses the 3-sigma threshold. This is a convention, not
+      a natural boundary. Different thresholds produce different counts.
+    </li>
+    <li>
+      The simulation overlay generates returns from a normal distribution
+      with the specified volatility. This is the null hypothesis that the
+      histogram is designed to reject visually.
+    </li>
+  </ul>
+
+  <h3>Put-Call Parity Lab</h3>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      Put-call parity assumes European-style options (exercise only at
+      expiration). American options can be exercised early, which breaks
+      the strict equality and introduces bounds instead.
+    </li>
+    <li>
+      The parity relationship C - P = S - Ke^(-rT) holds exactly under
+      Black-Scholes assumptions. In real markets, transaction costs,
+      bid-ask spreads, and borrowing constraints create a band around
+      the theoretical value.
+    </li>
+    <li>
+      Dividends are not modeled. For dividend-paying stocks, the parity
+      relationship requires adjustment: C - P = S - PV(dividends) - Ke^(-rT).
+    </li>
+    <li>
+      The parity violation detector always shows zero error because both
+      sides are computed from the same Black-Scholes model. Real market
+      violations arise from supply-demand imbalances, not model error.
+    </li>
+  </ul>
+
+  <h3>DCA vs Lump Sum Lab</h3>
+  <ul style="margin-left: 1.5rem; margin-bottom: 1rem;">
+    <li>
+      S&P 500 data is sampled weekly from daily closes. This understates
+      intraweek volatility but is sufficient for the multi-week DCA
+      comparison.
+    </li>
+    <li>
+      Dividends are not reinvested (price-only returns). Total returns
+      including dividends would favor lump sum slightly more, since
+      lump sum is fully invested sooner.
+    </li>
+    <li>
+      DCA cash waiting to be deployed earns 0% interest. In practice,
+      uninvested cash could earn a risk-free rate, which would slightly
+      improve DCA performance.
+    </li>
+    <li>
+      Transaction costs are not modeled. Real DCA involves repeated
+      purchases, each incurring commissions or spreads.
+    </li>
+    <li>
+      The historical win rate is computed over all valid starting dates
+      in the dataset. This is a backward-looking statistic and does not
+      predict future outcomes.
+    </li>
+  </ul>
+
+  <h2>Design Principles</h2>
+  <p>
+    Visual design follows principles from Alberto Cairo ("The Truthful Art", 2016):
+    minimize non-data ink, label axes explicitly, and ensure every visual element
+    encodes information or aids interpretation.
+  </p>
+  <p>
+    Interaction design follows Bill Moggridge ("Designing Interactions", 2007):
+    controls must have immediate, visible effects. If a slider does not change
+    the visualization in a meaningful way, it should not exist.
+  </p>
+  <p>
+    Interactivity is used specifically to reveal nonlinearity, thresholds, and
+    second-order effects. If a relationship is linear and intuitive, a static
+    chart or a formula suffices. Interactivity is reserved for the cases where
+    static presentation fails.
+  </p>
+
+  <script type="module">
+    import { createModeSelector } from "../shared/i18n/jargon-toggle.js";
+    document.querySelector('nav').appendChild(createModeSelector());
+  </script>
+</body>
+</html>

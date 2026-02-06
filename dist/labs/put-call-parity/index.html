@@ -1,0 +1,2373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Put-Call Parity and Synthetic Positions</title>
+  <style>
+/*
+ * Interactive Mechanism Labs
+ * Minimal stylesheet. No decorative elements.
+ * Typography: system monospace stack for precision.
+ * Layout: single column, max-width constrained.
+ */
+
+:root {
+  --color-text: #111827;
+  --color-text-light: #6b7280;
+  --color-bg: #ffffff;
+  --color-bg-alt: #f9fafb;
+  --color-border: #e5e7eb;
+  --color-primary: #2563eb;
+  --color-danger: #dc2626;
+  --color-success: #059669;
+  --color-warning: #d97706;
+  --color-annotation: #9333ea;
+  --font-mono: "SF Mono", "Fira Code", "Fira Mono", Menlo, Consolas, monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--color-text);
+  background: var(--color-bg);
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 2rem 1.5rem;
+}
+
+h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+h2 {
+  font-size: 1.2rem;
+  font-weight: 600;
+  margin-top: 2rem;
+  margin-bottom: 0.75rem;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+p {
+  margin-bottom: 0.75rem;
+}
+
+a {
+  color: var(--color-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--color-bg-alt);
+  padding: 0.1em 0.3em;
+  border-radius: 2px;
+}
+
+/* Layout: lab page */
+
+.lab-layout {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 2rem;
+  margin-top: 1.5rem;
+}
+
+@media (max-width: 700px) {
+  .lab-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.lab-controls {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+}
+
+.lab-visuals {
+  min-width: 0;
+}
+
+/* Slider controls */
+
+.slider-panel {
+  background: var(--color-bg-alt);
+  border: 1px solid var(--color-border);
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+
+.slider-panel h3 {
+  margin-bottom: 1rem;
+  font-size: 0.85rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-light);
+}
+
+.slider-control {
+  margin-bottom: 1rem;
+}
+
+.slider-control:last-child {
+  margin-bottom: 0;
+}
+
+.slider-label-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 0.25rem;
+}
+
+.slider-label-row label {
+  font-size: 0.85rem;
+  color: var(--color-text);
+}
+
+.slider-value {
+  font-family: var(--font-mono);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+input[type="range"] {
+  width: 100%;
+  height: 4px;
+  appearance: none;
+  background: var(--color-border);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  cursor: pointer;
+}
+
+/* Charts */
+
+.chart-container {
+  margin-bottom: 1.5rem;
+}
+
+.chart-container canvas {
+  width: 100%;
+  height: 300px;
+  display: block;
+}
+
+.chart-label {
+  font-size: 0.8rem;
+  color: var(--color-text-light);
+  text-align: center;
+  margin-top: 0.25rem;
+}
+
+/* Readout / key metrics */
+
+.readout {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.75rem;
+  margin-bottom: 1.5rem;
+}
+
+.readout-item {
+  background: var(--color-bg-alt);
+  border: 1px solid var(--color-border);
+  padding: 0.75rem;
+}
+
+.readout-label {
+  font-size: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-light);
+  margin-bottom: 0.25rem;
+}
+
+.readout-value {
+  font-family: var(--font-mono);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.readout-value.danger {
+  color: var(--color-danger);
+}
+
+.readout-value.success {
+  color: var(--color-success);
+}
+
+.readout-value.warning {
+  color: var(--color-warning);
+}
+
+/* Quiz */
+
+.quiz-section {
+  margin-top: 2.5rem;
+  border-top: 2px solid var(--color-border);
+  padding-top: 1.5rem;
+}
+
+.quiz-intro {
+  font-size: 0.9rem;
+  color: var(--color-text-light);
+  margin-bottom: 1.5rem;
+}
+
+.quiz-question {
+  margin-bottom: 2rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-alt);
+}
+
+.quiz-misconception-tag {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-light);
+  margin-bottom: 0.75rem;
+}
+
+.quiz-question-text {
+  font-weight: 500;
+  margin-bottom: 1rem;
+}
+
+.quiz-options {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.quiz-option {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg);
+  cursor: pointer;
+  font-size: 0.9rem;
+  font-family: inherit;
+  transition: border-color 0.1s;
+}
+
+.quiz-option:hover:not(:disabled) {
+  border-color: var(--color-primary);
+}
+
+.quiz-option.selected {
+  border-color: var(--color-primary);
+  background: #eff6ff;
+}
+
+.quiz-option:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.quiz-option.correct-answer {
+  border-color: var(--color-success);
+  background: #ecfdf5;
+}
+
+.quiz-submit {
+  padding: 0.5rem 1.25rem;
+  background: var(--color-primary);
+  color: white;
+  border: none;
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-family: inherit;
+}
+
+.quiz-submit:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.quiz-feedback {
+  margin-top: 1rem;
+  padding: 1rem;
+  border-left: 3px solid var(--color-border);
+}
+
+.quiz-feedback.correct {
+  border-left-color: var(--color-success);
+  background: #f0fdf4;
+}
+
+.quiz-feedback.incorrect {
+  border-left-color: var(--color-danger);
+  background: #fef2f2;
+}
+
+.feedback-header {
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+
+.feedback-explanation {
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.feedback-wrong-reason {
+  font-size: 0.9rem;
+  color: var(--color-danger);
+  margin-bottom: 0.5rem;
+}
+
+.feedback-correct {
+  font-size: 0.85rem;
+  font-weight: 500;
+  margin-bottom: 0.5rem;
+}
+
+.feedback-misconception {
+  font-size: 0.75rem;
+  color: var(--color-text-light);
+  margin-top: 0.5rem;
+}
+
+/* Prediction quiz */
+
+.quiz-prediction {
+  margin-bottom: 2rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-alt);
+}
+
+.prediction-prompt {
+  font-weight: 500;
+  margin-bottom: 1rem;
+}
+
+/* Navigation */
+
+nav {
+  margin-bottom: 2rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--color-border);
+  font-size: 0.85rem;
+}
+
+nav a {
+  margin-right: 1.5rem;
+}
+
+/* Mode selector (3-way segmented control) */
+
+.mode-selector {
+  float: right;
+  display: inline-flex;
+  border: 1px solid var(--color-border);
+  margin-top: -0.15rem;
+  padding: 0;
+  min-inline-size: auto;
+}
+
+.mode-option {
+  padding: 0.3rem 0.6rem;
+  font-size: 0.75rem;
+  font-family: var(--font-sans);
+  border: none;
+  border-right: 1px solid var(--color-border);
+  background: var(--color-bg-alt);
+  color: var(--color-text-light);
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.mode-option:last-child {
+  border-right: none;
+}
+
+.mode-option:hover:not(.active) {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.mode-option.active {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+/* Notes / simplifications */
+
+.simplification-note {
+  font-size: 0.8rem;
+  color: var(--color-text-light);
+  font-style: italic;
+  margin-top: 0.25rem;
+}
+
+/* Button to generate new simulation */
+
+.action-btn {
+  padding: 0.5rem 1.25rem;
+  background: var(--color-bg);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  cursor: pointer;
+  font-size: 0.85rem;
+  font-family: inherit;
+  margin-bottom: 1rem;
+}
+
+.action-btn:hover {
+  background: var(--color-bg-alt);
+  border-color: var(--color-primary);
+}
+
+</style>
+</head>
+<body>
+
+  <nav>
+    <a href="../../site/index.html">Home</a>
+    <a href="../drawdown-recovery/index.html">Drawdown & Recovery</a>
+    <a href="../volatility/index.html">Volatility</a>
+    <a href="../order-book/index.html">Order Book</a>
+    <a href="../leverage-liquidation/index.html">Leverage & Liquidation</a>
+    <a href="../yield-curve/index.html">Yield Curve</a>
+    <a href="../bond-duration/index.html">Bond Duration</a>
+    <a href="../options-payoff/index.html">Option Payoff</a>
+    <a href="../put-call-parity/index.html">Put-Call Parity</a>
+    <a href="../dca-vs-lump-sum/index.html">DCA vs Lump Sum</a>
+    <a href="../../docs/methods.html">Methods</a>
+    <a href="../../docs/sources.html">Sources</a>
+  </nav>
+
+  <h1 id="page-title">Put-Call Parity and Synthetic Positions</h1>
+  <p id="page-intro">The iron law of option pricing: C - P = S - K&middot;e<sup>-rT</sup>. A call and a put at the same strike are not independent instruments. This relationship enables arbitrage enforcement and synthetic position construction.</p>
+
+  <div class="lab-layout">
+    <div class="lab-controls" id="controls"></div>
+    <div class="lab-visuals" id="visuals"></div>
+  </div>
+
+  <div id="quiz-container"></div>
+
+  <script>
+// === Shared modules (inlined at build time) ===
+// --- jargon-toggle.js ---
+/**
+ * Terminology mode selector.
+ *
+ * Manages a persistent 3-way choice between:
+ * - "layperson" (plain English for beginners)
+ * - "tradfi" (traditional finance terminology)
+ * - "defi" (crypto-native terminology and framing)
+ *
+ * All text-rendering code uses t() to pick the right version.
+ * Components register listeners via onModeChange() to re-render
+ * when the user switches modes.
+ *
+ * Default mode is "layperson" -- new users see plain English first,
+ * then switch to technical terms after building intuition.
+ *
+ * Text fields accept:
+ * - Plain strings (returned as-is)
+ * - {layperson, tradfi, defi} objects (new 3-key format)
+ * - {jargon, plain} objects (legacy 2-key format, backward compatible)
+ */
+
+const STORAGE_KEY = "mechanism-labs-jargon-mode";
+const VALID_MODES = ["layperson", "tradfi", "defi"];
+const MIGRATION = { plain: "layperson", jargon: "tradfi" };
+const FALLBACK_KEYS = { layperson: "plain", tradfi: "jargon", defi: "jargon" };
+
+let storageAvailable = true;
+try {
+  localStorage.setItem("__test__", "1");
+  localStorage.removeItem("__test__");
+} catch (e) {
+  storageAvailable = false;
+}
+
+// Read stored mode, migrate old values, validate
+let raw = storageAvailable ? localStorage.getItem(STORAGE_KEY) : null;
+if (raw && MIGRATION[raw]) raw = MIGRATION[raw];
+if (!VALID_MODES.includes(raw)) raw = "layperson";
+let currentMode = raw;
+
+// Persist migrated value
+if (storageAvailable) {
+  localStorage.setItem(STORAGE_KEY, currentMode);
+}
+
+const listeners = [];
+
+function getMode() {
+  return currentMode;
+}
+
+function setMode(mode) {
+  if (!VALID_MODES.includes(mode)) return;
+  currentMode = mode;
+  if (storageAvailable) {
+    localStorage.setItem(STORAGE_KEY, mode);
+  }
+  for (const fn of listeners) fn(mode);
+}
+
+function onModeChange(fn) {
+  listeners.push(fn);
+}
+
+/**
+ * Pick the right text for the current mode.
+ *
+ * Accepts either:
+ * - A plain string (returned as-is)
+ * - An object with mode keys: {layperson, tradfi, defi}
+ * - Legacy format: {jargon, plain} (auto-mapped)
+ *
+ * @param {string|object} pair
+ * @returns {string}
+ */
+function t(pair) {
+  if (typeof pair === "string") return pair;
+  if (pair && typeof pair === "object") {
+    // Direct match for current mode
+    if (pair[currentMode] !== undefined) return pair[currentMode];
+    // Backward compat: map new mode names to old keys
+    const fallbackKey = FALLBACK_KEYS[currentMode];
+    if (fallbackKey && pair[fallbackKey] !== undefined) return pair[fallbackKey];
+    // Last resort
+    return pair.jargon || pair.tradfi || "";
+  }
+  return "";
+}
+
+/**
+ * Create the mode selector element for insertion into nav.
+ * Returns a segmented control with 3 radio-style buttons.
+ * @returns {HTMLFieldSetElement}
+ */
+function createModeSelector() {
+  const container = document.createElement("fieldset");
+  container.className = "mode-selector";
+  container.setAttribute("role", "radiogroup");
+  container.setAttribute("aria-label", "Terminology mode");
+
+  const modes = [
+    { value: "layperson", label: "Beginner" },
+    { value: "tradfi", label: "TradFi" },
+    { value: "defi", label: "DeFi" }
+  ];
+
+  const buttons = [];
+  for (const m of modes) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "mode-option" + (currentMode === m.value ? " active" : "");
+    btn.textContent = m.label;
+    btn.setAttribute("role", "radio");
+    btn.setAttribute("aria-checked", currentMode === m.value ? "true" : "false");
+    btn.addEventListener("click", () => setMode(m.value));
+    buttons.push(btn);
+    container.appendChild(btn);
+  }
+
+  onModeChange((mode) => {
+    buttons.forEach((btn, i) => {
+      const isActive = modes[i].value === mode;
+      btn.classList.toggle("active", isActive);
+      btn.setAttribute("aria-checked", isActive ? "true" : "false");
+    });
+  });
+
+  return container;
+}
+
+// Backward-compatible alias
+const createToggleButton = createModeSelector;
+
+// --- options.js ---
+/**
+ * Option payoff and pricing math.
+ *
+ * Reference: Black, Fischer and Myron Scholes (1973). "The Pricing of
+ * Options and Corporate Liabilities." Journal of Political Economy.
+ * Also: Hull (2018) "Options, Futures, and Other Derivatives", 10th ed.
+ *
+ * Simplifications noted inline. All functions are pure.
+ */
+
+/**
+ * Call option payoff at expiration.
+ * payoff = max(S - K, 0)
+ *
+ * @param {number} spotPrice - Price of underlying at expiration
+ * @param {number} strikePrice - Strike price
+ * @returns {number} Payoff (always >= 0)
+ */
+function callPayoff(spotPrice, strikePrice) {
+  return Math.max(spotPrice - strikePrice, 0);
+}
+
+/**
+ * Put option payoff at expiration.
+ * payoff = max(K - S, 0)
+ *
+ * @param {number} spotPrice - Price of underlying at expiration
+ * @param {number} strikePrice - Strike price
+ * @returns {number} Payoff (always >= 0)
+ */
+function putPayoff(spotPrice, strikePrice) {
+  return Math.max(strikePrice - spotPrice, 0);
+}
+
+/**
+ * Call option profit at expiration.
+ * profit = payoff - premium
+ *
+ * @param {number} spotPrice - Price of underlying at expiration
+ * @param {number} strikePrice - Strike price
+ * @param {number} premium - Premium paid to buy the option
+ * @returns {number} Profit (can be negative, bounded by -premium)
+ */
+function callProfit(spotPrice, strikePrice, premium) {
+  return callPayoff(spotPrice, strikePrice) - premium;
+}
+
+/**
+ * Put option profit at expiration.
+ * profit = payoff - premium
+ *
+ * @param {number} spotPrice - Price of underlying at expiration
+ * @param {number} strikePrice - Strike price
+ * @param {number} premium - Premium paid to buy the option
+ * @returns {number} Profit (can be negative, bounded by -premium)
+ */
+function putProfit(spotPrice, strikePrice, premium) {
+  return putPayoff(spotPrice, strikePrice) - premium;
+}
+
+/**
+ * Break-even price for a long call.
+ * breakeven = strike + premium
+ *
+ * @param {number} strikePrice - Strike price
+ * @param {number} premium - Premium paid
+ * @returns {number} Break-even underlying price
+ */
+function callBreakeven(strikePrice, premium) {
+  return strikePrice + premium;
+}
+
+/**
+ * Break-even price for a long put.
+ * breakeven = strike - premium
+ *
+ * @param {number} strikePrice - Strike price
+ * @param {number} premium - Premium paid
+ * @returns {number} Break-even underlying price
+ */
+function putBreakeven(strikePrice, premium) {
+  return strikePrice - premium;
+}
+
+/**
+ * Cumulative standard normal distribution function.
+ * Approximation by Abramowitz and Stegun (1964), formula 26.2.17.
+ * Max error: 7.5e-8.
+ *
+ * @param {number} x - Input value
+ * @returns {number} P(Z <= x) for Z ~ N(0,1)
+ */
+function normCdf(x) {
+  const a1 = 0.254829592;
+  const a2 = -0.284496736;
+  const a3 = 1.421413741;
+  const a4 = -1.453152027;
+  const a5 = 1.061405429;
+  const p = 0.3275911;
+
+  const sign = x < 0 ? -1 : 1;
+  const absX = Math.abs(x);
+  const t = 1 / (1 + p * absX);
+  const y = 1 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-absX * absX / 2);
+
+  return 0.5 * (1 + sign * y);
+}
+
+/**
+ * Standard normal probability density function.
+ *
+ * @param {number} x - Input value
+ * @returns {number} phi(x)
+ */
+function normPdf(x) {
+  return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+}
+
+/**
+ * Black-Scholes call price.
+ *
+ * C = S * N(d1) - K * e^(-rT) * N(d2)
+ *
+ * Assumptions (all violated in practice, noted for honesty):
+ * - Log-normal returns (real returns have fat tails)
+ * - Constant volatility (volatility clusters and smiles)
+ * - No dividends (this version)
+ * - Continuous trading (markets close)
+ * - No transaction costs
+ *
+ * @param {number} S - Current spot price
+ * @param {number} K - Strike price
+ * @param {number} T - Time to expiration in years
+ * @param {number} r - Risk-free rate as decimal
+ * @param {number} sigma - Volatility as decimal
+ * @returns {number} Theoretical call price
+ */
+function bsCallPrice(S, K, T, r, sigma) {
+  if (T <= 0) return callPayoff(S, K);
+  if (sigma <= 0) return Math.max(S - K * Math.exp(-r * T), 0);
+
+  const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * Math.sqrt(T));
+  const d2 = d1 - sigma * Math.sqrt(T);
+
+  return S * normCdf(d1) - K * Math.exp(-r * T) * normCdf(d2);
+}
+
+/**
+ * Black-Scholes put price via put-call parity.
+ * P = C - S + K * e^(-rT)
+ *
+ * @param {number} S - Current spot price
+ * @param {number} K - Strike price
+ * @param {number} T - Time to expiration in years
+ * @param {number} r - Risk-free rate as decimal
+ * @param {number} sigma - Volatility as decimal
+ * @returns {number} Theoretical put price
+ */
+function bsPutPrice(S, K, T, r, sigma) {
+  if (T <= 0) return putPayoff(S, K);
+  const callP = bsCallPrice(S, K, T, r, sigma);
+  return callP - S + K * Math.exp(-r * T);
+}
+
+/**
+ * Option theta (time decay) for a call.
+ * theta = dC/dT (per year; divide by 365 for daily)
+ *
+ * theta_call = -(S * sigma * normPdf(d1)) / (2 * sqrt(T)) - r * K * e^(-rT) * N(d2)
+ *
+ * @param {number} S - Spot price
+ * @param {number} K - Strike price
+ * @param {number} T - Time to expiration in years
+ * @param {number} r - Risk-free rate
+ * @param {number} sigma - Volatility
+ * @returns {number} Theta per year (typically negative for long options)
+ */
+function callTheta(S, K, T, r, sigma) {
+  if (T <= 0) return 0;
+  const sqrtT = Math.sqrt(T);
+  const d1 = (Math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * sqrtT);
+  const d2 = d1 - sigma * sqrtT;
+
+  return -(S * sigma * normPdf(d1)) / (2 * sqrtT) - r * K * Math.exp(-r * T) * normCdf(d2);
+}
+
+/**
+ * Generate payoff/profit curve data for a range of spot prices.
+ *
+ * @param {string} type - "call" or "put"
+ * @param {number} strikePrice - Strike price
+ * @param {number} premium - Premium paid
+ * @param {number} minSpot - Minimum spot price to chart
+ * @param {number} maxSpot - Maximum spot price to chart
+ * @param {number} steps - Number of data points
+ * @returns {{spots: number[], payoffs: number[], profits: number[], breakeven: number}}
+ */
+function payoffCurve(type, strikePrice, premium, minSpot, maxSpot, steps = 200) {
+  const spots = [];
+  const payoffs = [];
+  const profits = [];
+  const step = (maxSpot - minSpot) / steps;
+
+  const payoffFn = type === "call" ? callPayoff : putPayoff;
+  const profitFn = type === "call" ? callProfit : putProfit;
+  const breakevenFn = type === "call" ? callBreakeven : putBreakeven;
+
+  for (let i = 0; i <= steps; i++) {
+    const spot = minSpot + i * step;
+    spots.push(spot);
+    payoffs.push(payoffFn(spot, strikePrice));
+    profits.push(profitFn(spot, strikePrice, premium));
+  }
+
+  return {
+    spots,
+    payoffs,
+    profits,
+    breakeven: breakevenFn(strikePrice, premium),
+  };
+}
+
+/**
+ * Generate time decay curve: option value vs days remaining.
+ *
+ * Shows how option value decays as expiration approaches.
+ * Key insight: decay accelerates (non-linear).
+ *
+ * @param {string} type - "call" or "put"
+ * @param {number} S - Current spot price
+ * @param {number} K - Strike price
+ * @param {number} maxDays - Maximum days to expiration
+ * @param {number} r - Risk-free rate
+ * @param {number} sigma - Volatility
+ * @param {number} steps - Number of data points
+ * @returns {{days: number[], values: number[]}}
+ */
+function timeDecayCurve(type, S, K, maxDays, r, sigma, steps = 100) {
+  const days = [];
+  const values = [];
+  const priceFn = type === "call" ? bsCallPrice : bsPutPrice;
+
+  for (let i = 0; i <= steps; i++) {
+    const d = maxDays * (1 - i / steps); // count down from maxDays to 0
+    days.push(d);
+    const T = d / 365;
+    values.push(priceFn(S, K, T, r, sigma));
+  }
+
+  return { days, values };
+}
+
+// --- chart.js ---
+/**
+ * Minimal chart rendering using Canvas 2D.
+ *
+ * Design principles (per Cairo, "The Truthful Art"):
+ * - Minimal ink. No gridlines unless they aid reading.
+ * - Explicit axis labels. No ambiguity about units.
+ * - No decorative elements. Every pixel encodes data or aids interpretation.
+ * - Annotations (thresholds, markers) must be visually distinct from data.
+ */
+
+const COLORS = {
+  primary: "#2563eb",
+  secondary: "#dc2626",
+  tertiary: "#059669",
+  annotation: "#9333ea",
+  axis: "#374151",
+  grid: "#e5e7eb",
+  text: "#111827",
+  lightText: "#6b7280",
+  background: "#ffffff",
+  danger: "#dc2626",
+  warning: "#d97706",
+  zero: "#9ca3af",
+};
+
+const DEFAULTS = {
+  paddingTop: 20,
+  paddingRight: 20,
+  paddingBottom: 50,
+  paddingLeft: 65,
+  fontSize: 12,
+  tickLength: 5,
+  lineWidth: 2,
+};
+
+/**
+ * Create a chart instance bound to a canvas element.
+ *
+ * @param {HTMLCanvasElement} canvas - Target canvas element
+ * @param {object} opts - Configuration overrides
+ * @returns {object} Chart API
+ */
+function createChart(canvas, opts = {}) {
+  const ctx = canvas.getContext("2d");
+  const config = { ...DEFAULTS, ...opts };
+
+  // Handle high-DPI displays
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  canvas.width = rect.width * dpr;
+  canvas.height = rect.height * dpr;
+  ctx.scale(dpr, dpr);
+
+  const width = rect.width;
+  const height = rect.height;
+  const plotLeft = config.paddingLeft;
+  const plotRight = width - config.paddingRight;
+  const plotTop = config.paddingTop;
+  const plotBottom = height - config.paddingBottom;
+  const plotWidth = plotRight - plotLeft;
+  const plotHeight = plotBottom - plotTop;
+
+  let xMin, xMax, yMin, yMax;
+
+  function setRange(xRange, yRange) {
+    [xMin, xMax] = xRange;
+    [yMin, yMax] = yRange;
+  }
+
+  function toPixelX(val) {
+    return plotLeft + ((val - xMin) / (xMax - xMin)) * plotWidth;
+  }
+
+  function toPixelY(val) {
+    return plotBottom - ((val - yMin) / (yMax - yMin)) * plotHeight;
+  }
+
+  function clear() {
+    ctx.clearRect(0, 0, width, height);
+  }
+
+  function drawAxes(xLabel, yLabel, xTicks, yTicks) {
+    ctx.strokeStyle = COLORS.axis;
+    ctx.lineWidth = 1;
+    ctx.font = `${config.fontSize}px monospace`;
+    ctx.fillStyle = COLORS.text;
+
+    // X axis
+    ctx.beginPath();
+    ctx.moveTo(plotLeft, plotBottom);
+    ctx.lineTo(plotRight, plotBottom);
+    ctx.stroke();
+
+    // Y axis
+    ctx.beginPath();
+    ctx.moveTo(plotLeft, plotTop);
+    ctx.lineTo(plotLeft, plotBottom);
+    ctx.stroke();
+
+    // X ticks
+    if (xTicks) {
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      for (const val of xTicks) {
+        const x = toPixelX(val);
+        if (x < plotLeft || x > plotRight) continue;
+        ctx.beginPath();
+        ctx.moveTo(x, plotBottom);
+        ctx.lineTo(x, plotBottom + config.tickLength);
+        ctx.stroke();
+        ctx.fillText(formatTick(val), x, plotBottom + config.tickLength + 3);
+      }
+    }
+
+    // Y ticks
+    if (yTicks) {
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      for (const val of yTicks) {
+        const y = toPixelY(val);
+        if (y < plotTop || y > plotBottom) continue;
+        ctx.beginPath();
+        ctx.moveTo(plotLeft - config.tickLength, y);
+        ctx.lineTo(plotLeft, y);
+        ctx.stroke();
+        ctx.fillText(formatTick(val), plotLeft - config.tickLength - 3, y);
+      }
+    }
+
+    // X label
+    if (xLabel) {
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = COLORS.lightText;
+      ctx.fillText(xLabel, plotLeft + plotWidth / 2, height - 12);
+    }
+
+    // Y label
+    if (yLabel) {
+      ctx.save();
+      ctx.translate(14, plotTop + plotHeight / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      ctx.fillStyle = COLORS.lightText;
+      ctx.fillText(yLabel, 0, 0);
+      ctx.restore();
+    }
+
+    ctx.fillStyle = COLORS.text;
+  }
+
+  function drawLine(xData, yData, color = COLORS.primary, lineWidth = config.lineWidth) {
+    if (xData.length === 0) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.beginPath();
+    ctx.moveTo(toPixelX(xData[0]), toPixelY(yData[0]));
+    for (let i = 1; i < xData.length; i++) {
+      ctx.lineTo(toPixelX(xData[i]), toPixelY(yData[i]));
+    }
+    ctx.stroke();
+  }
+
+  function drawHorizontalLine(yVal, color = COLORS.zero, dashed = false) {
+    const y = toPixelY(yVal);
+    if (y < plotTop || y > plotBottom) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    if (dashed) ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(plotLeft, y);
+    ctx.lineTo(plotRight, y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function drawVerticalLine(xVal, color = COLORS.annotation, dashed = true) {
+    const x = toPixelX(xVal);
+    if (x < plotLeft || x > plotRight) return;
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1;
+    if (dashed) ctx.setLineDash([4, 4]);
+    ctx.beginPath();
+    ctx.moveTo(x, plotTop);
+    ctx.lineTo(x, plotBottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  function drawMarker(xVal, yVal, color = COLORS.danger, radius = 5) {
+    const x = toPixelX(xVal);
+    const y = toPixelY(yVal);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, 2 * Math.PI);
+    ctx.fill();
+  }
+
+  function drawAnnotation(xVal, yVal, text, color = COLORS.annotation) {
+    const x = toPixelX(xVal);
+    const y = toPixelY(yVal);
+    ctx.font = `${config.fontSize}px monospace`;
+    ctx.fillStyle = color;
+    ctx.textAlign = "left";
+    ctx.textBaseline = "bottom";
+    ctx.fillText(text, x + 6, y - 4);
+  }
+
+  function drawArea(xData, yData, baselineY, color = COLORS.primary, opacity = 0.1) {
+    if (xData.length === 0) return;
+    ctx.fillStyle = color;
+    ctx.globalAlpha = opacity;
+    ctx.beginPath();
+    ctx.moveTo(toPixelX(xData[0]), toPixelY(baselineY));
+    for (let i = 0; i < xData.length; i++) {
+      ctx.lineTo(toPixelX(xData[i]), toPixelY(yData[i]));
+    }
+    ctx.lineTo(toPixelX(xData[xData.length - 1]), toPixelY(baselineY));
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
+
+  return {
+    setRange,
+    clear,
+    drawAxes,
+    drawLine,
+    drawHorizontalLine,
+    drawVerticalLine,
+    drawMarker,
+    drawAnnotation,
+    drawArea,
+    toPixelX,
+    toPixelY,
+    colors: COLORS,
+    plotBounds: { left: plotLeft, right: plotRight, top: plotTop, bottom: plotBottom },
+  };
+}
+
+/**
+ * Generate evenly spaced tick values.
+ *
+ * @param {number} min - Range minimum
+ * @param {number} max - Range maximum
+ * @param {number} count - Approximate number of ticks
+ * @returns {number[]} Tick values
+ */
+function autoTicks(min, max, count = 5) {
+  const range = max - min;
+  if (range === 0) return [min];
+  const rawStep = range / count;
+  const magnitude = Math.pow(10, Math.floor(Math.log10(rawStep)));
+  const residual = rawStep / magnitude;
+
+  let step;
+  if (residual <= 1.5) step = magnitude;
+  else if (residual <= 3.5) step = 2 * magnitude;
+  else if (residual <= 7.5) step = 5 * magnitude;
+  else step = 10 * magnitude;
+
+  const ticks = [];
+  let tick = Math.ceil(min / step) * step;
+  while (tick <= max) {
+    ticks.push(tick);
+    tick += step;
+  }
+  return ticks;
+}
+
+function formatTick(val) {
+  if (Math.abs(val) >= 1000) return val.toLocaleString(undefined, { maximumFractionDigits: 0 });
+  if (Math.abs(val) >= 1) return val.toFixed(1);
+  if (Math.abs(val) >= 0.01) return val.toFixed(2);
+  return val.toFixed(4);
+}
+
+// --- slider.js ---
+/**
+ * Slider input component.
+ *
+ * Creates a labeled range slider with live value display.
+ * Designed for mechanism exploration: every slider change
+ * must trigger a visible chart update.
+ *
+ * Labels accept either plain strings or {jargon, plain} objects
+ * for the jargon toggle feature.
+ */
+
+/**
+ * Create a slider control with label and value display.
+ *
+ * @param {object} opts
+ * @param {string} opts.id - Unique ID for the slider
+ * @param {string|{jargon: string, plain: string}} opts.label - Display label
+ * @param {number} opts.min - Minimum value
+ * @param {number} opts.max - Maximum value
+ * @param {number} opts.step - Step size
+ * @param {number} opts.value - Initial value
+ * @param {string} opts.unit - Unit suffix (e.g., "%", "x", "$")
+ * @param {function} opts.format - Custom format function for display value
+ * @param {function} opts.onChange - Callback(newValue) on change
+ * @returns {HTMLElement} Container element
+ */
+function createSlider(opts) {
+  const {
+    id,
+    label,
+    min,
+    max,
+    step,
+    value,
+    unit = "",
+    format = null,
+    onChange = null,
+  } = opts;
+
+  const container = document.createElement("div");
+  container.className = "slider-control";
+
+  const labelRow = document.createElement("div");
+  labelRow.className = "slider-label-row";
+
+  const labelEl = document.createElement("label");
+  labelEl.htmlFor = id;
+  labelEl.textContent = t(label);
+
+  const valueEl = document.createElement("span");
+  valueEl.className = "slider-value";
+  valueEl.id = `${id}-value`;
+
+  labelRow.appendChild(labelEl);
+  labelRow.appendChild(valueEl);
+
+  const input = document.createElement("input");
+  input.type = "range";
+  input.id = id;
+  input.min = min;
+  input.max = max;
+  input.step = step;
+  input.value = value;
+
+  function updateDisplay(val) {
+    const numVal = parseFloat(val);
+    if (format) {
+      valueEl.textContent = format(numVal);
+    } else {
+      valueEl.textContent = numVal + unit;
+    }
+  }
+
+  updateDisplay(value);
+
+  input.addEventListener("input", (e) => {
+    const val = parseFloat(e.target.value);
+    updateDisplay(val);
+    if (onChange) onChange(val);
+  });
+
+  // Re-render label when jargon mode changes
+  onModeChange(() => {
+    labelEl.textContent = t(label);
+  });
+
+  container.appendChild(labelRow);
+  container.appendChild(input);
+
+  // Expose API for programmatic access
+  container.getValue = () => parseFloat(input.value);
+  container.setValue = (v) => {
+    input.value = v;
+    updateDisplay(v);
+  };
+
+  return container;
+}
+
+/**
+ * Create a group of sliders in a panel.
+ *
+ * @param {string|{jargon: string, plain: string}} title - Panel title
+ * @param {object[]} sliderConfigs - Array of slider option objects
+ * @param {function} onAnyChange - Callback when any slider changes
+ * @returns {{element: HTMLElement, getValues: function}}
+ */
+function createSliderPanel(title, sliderConfigs, onAnyChange = null) {
+  const panel = document.createElement("div");
+  panel.className = "slider-panel";
+
+  if (title) {
+    const heading = document.createElement("h3");
+    heading.textContent = t(title);
+    panel.appendChild(heading);
+
+    onModeChange(() => {
+      heading.textContent = t(title);
+    });
+  }
+
+  const sliders = {};
+
+  for (const config of sliderConfigs) {
+    const slider = createSlider({
+      ...config,
+      onChange: (val) => {
+        if (config.onChange) config.onChange(val);
+        if (onAnyChange) onAnyChange(getValues());
+      },
+    });
+    sliders[config.id] = slider;
+    panel.appendChild(slider);
+  }
+
+  function getValues() {
+    const vals = {};
+    for (const [id, slider] of Object.entries(sliders)) {
+      vals[id] = slider.getValue();
+    }
+    return vals;
+  }
+
+  return { element: panel, getValues, sliders };
+}
+
+// --- quiz.js ---
+/**
+ * Quiz engine.
+ *
+ * Design rules (per "Make It Stick"):
+ * - Predict-then-reveal format preferred.
+ * - Every wrong answer gets a mechanistic explanation.
+ * - Questions test understanding of mechanisms, not recall.
+ * - Each question maps to a specific misconception.
+ *
+ * No scoring, no gamification, no streaks.
+ *
+ * All text fields accept either plain strings or {jargon, plain}
+ * objects for the jargon toggle feature.
+ */
+
+/**
+ * Quiz question specification.
+ * @typedef {object} QuizQuestion
+ * @property {string} id - Unique question ID
+ * @property {string|{jargon: string, plain: string}} question - The question text
+ * @property {string|{jargon: string, plain: string}} misconception - The specific misconception this question targets
+ * @property {Array<{label: string|{jargon: string, plain: string}, value: string}>} options - Answer choices
+ * @property {string} correctValue - The correct answer's value
+ * @property {string|{jargon: string, plain: string}} explanation - Why the correct answer is correct (mechanism)
+ * @property {Object<string, string|{jargon: string, plain: string}>} wrongExplanations - Per-option explanations for wrong answers
+ */
+
+/**
+ * Create a quiz section.
+ *
+ * @param {string|{jargon: string, plain: string}} title - Quiz section title
+ * @param {QuizQuestion[]} questions - Array of question specs
+ * @returns {HTMLElement} Quiz container element
+ */
+function createQuiz(title, questions) {
+  const container = document.createElement("div");
+  container.className = "quiz-section";
+
+  const heading = document.createElement("h2");
+  heading.textContent = t(title);
+  container.appendChild(heading);
+
+  const intro = document.createElement("p");
+  intro.className = "quiz-intro";
+  intro.textContent = "Answer each question before revealing the result. The goal is to test your prediction, not your memory.";
+  container.appendChild(intro);
+
+  for (const q of questions) {
+    container.appendChild(createQuestionElement(q));
+  }
+
+  onModeChange(() => {
+    heading.textContent = t(title);
+  });
+
+  return container;
+}
+
+/**
+ * Create a single question element.
+ *
+ * @param {QuizQuestion} q - Question specification
+ * @returns {HTMLElement} Question element
+ */
+function createQuestionElement(q) {
+  const questionDiv = document.createElement("div");
+  questionDiv.className = "quiz-question";
+  questionDiv.id = `quiz-${q.id}`;
+
+  // Misconception target
+  const misconceptionTag = document.createElement("div");
+  misconceptionTag.className = "quiz-misconception-tag";
+  misconceptionTag.textContent = `Tests: ${t(q.misconception)}`;
+
+  // Question text
+  const questionText = document.createElement("p");
+  questionText.className = "quiz-question-text";
+  questionText.textContent = t(q.question);
+
+  // Options
+  const optionsDiv = document.createElement("div");
+  optionsDiv.className = "quiz-options";
+
+  let selectedValue = null;
+  let isAnswered = false;
+
+  const optionBtns = [];
+  for (const opt of q.options) {
+    const btn = document.createElement("button");
+    btn.className = "quiz-option";
+    btn.textContent = t(opt.label);
+    btn.dataset.value = opt.value;
+
+    btn.addEventListener("click", () => {
+      // Deselect previous
+      optionsDiv.querySelectorAll(".quiz-option").forEach((b) => {
+        b.classList.remove("selected");
+      });
+      btn.classList.add("selected");
+      selectedValue = opt.value;
+      submitBtn.disabled = false;
+    });
+
+    optionBtns.push(btn);
+    optionsDiv.appendChild(btn);
+  }
+
+  // Submit button
+  const submitBtn = document.createElement("button");
+  submitBtn.className = "quiz-submit";
+  submitBtn.textContent = "Check answer";
+  submitBtn.disabled = true;
+
+  // Feedback area
+  const feedbackDiv = document.createElement("div");
+  feedbackDiv.className = "quiz-feedback";
+  feedbackDiv.style.display = "none";
+
+  function renderFeedback() {
+    if (!isAnswered) return;
+
+    const isCorrect = selectedValue === q.correctValue;
+    feedbackDiv.className = `quiz-feedback ${isCorrect ? "correct" : "incorrect"}`;
+
+    if (isCorrect) {
+      feedbackDiv.innerHTML = `
+        <div class="feedback-header">Correct.</div>
+        <div class="feedback-explanation">${t(q.explanation)}</div>
+      `;
+    } else {
+      const wrongExp = t(q.wrongExplanations[selectedValue]) || "This answer reflects a common misunderstanding of the mechanism.";
+      const correctLabel = t(q.options.find((o) => o.value === q.correctValue).label);
+      feedbackDiv.innerHTML = `
+        <div class="feedback-header">Incorrect.</div>
+        <div class="feedback-wrong-reason">${wrongExp}</div>
+        <div class="feedback-correct">The correct answer: ${correctLabel}</div>
+        <div class="feedback-explanation">${t(q.explanation)}</div>
+      `;
+    }
+  }
+
+  submitBtn.addEventListener("click", () => {
+    if (!selectedValue) return;
+
+    isAnswered = true;
+    feedbackDiv.style.display = "block";
+    renderFeedback();
+
+    // Disable further interaction
+    submitBtn.disabled = true;
+    optionsDiv.querySelectorAll(".quiz-option").forEach((b) => {
+      b.disabled = true;
+      if (b.dataset.value === q.correctValue) {
+        b.classList.add("correct-answer");
+      }
+    });
+  });
+
+  // Re-render text when jargon mode changes
+  onModeChange(() => {
+    misconceptionTag.textContent = `Tests: ${t(q.misconception)}`;
+    questionText.textContent = t(q.question);
+    optionBtns.forEach((btn, i) => {
+      btn.textContent = t(q.options[i].label);
+    });
+    renderFeedback();
+  });
+
+  questionDiv.appendChild(misconceptionTag);
+  questionDiv.appendChild(questionText);
+  questionDiv.appendChild(optionsDiv);
+  questionDiv.appendChild(submitBtn);
+  questionDiv.appendChild(feedbackDiv);
+
+  return questionDiv;
+}
+
+/**
+ * Create a prediction quiz: learner predicts an outcome,
+ * then the visualization reveals the actual result.
+ *
+ * @param {object} opts
+ * @param {string} opts.id - Unique ID
+ * @param {string|{jargon: string, plain: string}} opts.prompt - What the learner should predict
+ * @param {Array<{label: string|{jargon: string, plain: string}, value: string}>} opts.options - Prediction choices
+ * @param {function} opts.onPredict - Callback(selectedValue) when prediction is made
+ * @param {string|{jargon: string, plain: string}} opts.misconception - What misconception this tests
+ * @returns {{element: HTMLElement, reveal: function(correctValue: string, explanation: string|{jargon: string, plain: string})}}
+ */
+function createPredictionQuiz(opts) {
+  const { id, prompt, options, onPredict, misconception } = opts;
+
+  const container = document.createElement("div");
+  container.className = "quiz-prediction";
+  container.id = `predict-${id}`;
+
+  const promptEl = document.createElement("p");
+  promptEl.className = "prediction-prompt";
+  promptEl.textContent = t(prompt);
+  container.appendChild(promptEl);
+
+  const optionsDiv = document.createElement("div");
+  optionsDiv.className = "quiz-options";
+
+  let selectedValue = null;
+  let revealData = null;
+
+  const optionBtns = [];
+  for (const opt of options) {
+    const btn = document.createElement("button");
+    btn.className = "quiz-option";
+    btn.textContent = t(opt.label);
+    btn.dataset.value = opt.value;
+
+    btn.addEventListener("click", () => {
+      optionsDiv.querySelectorAll(".quiz-option").forEach((b) => b.classList.remove("selected"));
+      btn.classList.add("selected");
+      selectedValue = opt.value;
+      confirmBtn.disabled = false;
+    });
+
+    optionBtns.push(btn);
+    optionsDiv.appendChild(btn);
+  }
+
+  const confirmBtn = document.createElement("button");
+  confirmBtn.className = "quiz-submit";
+  confirmBtn.textContent = "Lock in prediction";
+  confirmBtn.disabled = true;
+
+  const feedbackDiv = document.createElement("div");
+  feedbackDiv.className = "quiz-feedback";
+  feedbackDiv.style.display = "none";
+
+  function renderRevealFeedback() {
+    if (!revealData) return;
+    const { correctValue, explanation } = revealData;
+    const isCorrect = selectedValue === correctValue;
+    feedbackDiv.className = `quiz-feedback ${isCorrect ? "correct" : "incorrect"}`;
+
+    if (isCorrect) {
+      feedbackDiv.innerHTML = `
+        <div class="feedback-header">Your prediction was correct.</div>
+        <div class="feedback-explanation">${t(explanation)}</div>
+      `;
+    } else {
+      feedbackDiv.innerHTML = `
+        <div class="feedback-header">Your prediction was wrong.</div>
+        <div class="feedback-explanation">${t(explanation)}</div>
+        <div class="feedback-misconception">This question targets: ${t(misconception)}</div>
+      `;
+    }
+  }
+
+  confirmBtn.addEventListener("click", () => {
+    if (!selectedValue) return;
+    confirmBtn.disabled = true;
+    optionsDiv.querySelectorAll(".quiz-option").forEach((b) => { b.disabled = true; });
+    if (onPredict) onPredict(selectedValue);
+  });
+
+  container.appendChild(optionsDiv);
+  container.appendChild(confirmBtn);
+  container.appendChild(feedbackDiv);
+
+  // Re-render text when jargon mode changes
+  onModeChange(() => {
+    promptEl.textContent = t(prompt);
+    optionBtns.forEach((btn, i) => {
+      btn.textContent = t(options[i].label);
+    });
+    renderRevealFeedback();
+  });
+
+  function reveal(correctValue, explanation) {
+    revealData = { correctValue, explanation };
+    feedbackDiv.style.display = "block";
+    renderRevealFeedback();
+
+    optionsDiv.querySelectorAll(".quiz-option").forEach((b) => {
+      if (b.dataset.value === correctValue) b.classList.add("correct-answer");
+    });
+  }
+
+  return { element: container, reveal };
+}
+
+// === Lab code ===
+
+
+
+
+
+// --- Content ---
+
+    const CONTENT = {
+      title: {
+        layperson: "The Link Between Call and Put Prices",
+        tradfi: "Put-Call Parity and Synthetic Positions",
+        defi: "Put-Call Parity and Synthetic Positions (On-Chain)"
+      },
+      intro: {
+        layperson: 'Call price minus put price = stock price minus discounted locked-in price. If you know the price of a call option, you can figure out what the put must cost (and vice versa). When prices drift from this formula, traders can lock in a risk-free profit, which pushes prices back into line.',
+        tradfi: 'The iron law of option pricing: C - P = S - K\u00b7e<sup>-rT</sup>. A call and a put at the same strike are not independent instruments. This relationship enables arbitrage enforcement and synthetic position construction.',
+        defi: 'The iron law of option pricing: C - P = S - K\u00b7e<sup>-rT</sup>. On-chain options at the same strike are linked by this identity. Parity violations on DEX option protocols create flash-loan arbitrage opportunities; smart contracts can atomically enforce the relationship.'
+      },
+      panelTitle: {
+        layperson: "Settings",
+        tradfi: "Parameters",
+        defi: "Parameters"
+      },
+      sliderStrike: {
+        layperson: "Locked-in price (the price you can buy or sell at)",
+        tradfi: "Strike price (K)",
+        defi: "Strike price (K)"
+      },
+      sliderSpot: {
+        layperson: "Current stock price",
+        tradfi: "Spot price (S)",
+        defi: "Spot price (S)"
+      },
+      sliderRate: {
+        layperson: "Safe interest rate (government bond rate)",
+        tradfi: "Risk-free rate (r)",
+        defi: "Risk-free rate (r)"
+      },
+      sliderTime: {
+        layperson: "Time until the option expires",
+        tradfi: "Time to expiry (T)",
+        defi: "Time to expiry (T)"
+      },
+      sliderVol: {
+        layperson: "How much the stock price jumps around",
+        tradfi: "Volatility",
+        defi: "Implied volatility (IV)"
+      },
+      readoutCallPrice: {
+        layperson: "Call Price (right to buy)",
+        tradfi: "Call Price (C)",
+        defi: "Call Price (C)"
+      },
+      readoutPutPrice: {
+        layperson: "Put Price (right to sell)",
+        tradfi: "Put Price (P)",
+        defi: "Put Price (P)"
+      },
+      readoutCminusP: {
+        layperson: "Call price minus put price",
+        tradfi: "C - P",
+        defi: "C - P"
+      },
+      readoutSminusPVK: {
+        layperson: "Stock price minus discounted locked-in price",
+        tradfi: "S - Ke^(-rT)",
+        defi: "S - Ke^(-rT)"
+      },
+      readoutParityError: {
+        layperson: "Mismatch (should be zero)",
+        tradfi: "Parity Error",
+        defi: "Parity Error"
+      },
+      readoutForwardPrice: {
+        layperson: "Expected future price based on interest",
+        tradfi: "Forward Price",
+        defi: "Forward Price"
+      },
+      chart1Title: {
+        layperson: "How Call and Put Payoffs Combine",
+        tradfi: "Put-Call Parity Payoff Decomposition",
+        defi: "Put-Call Parity Payoff Decomposition"
+      },
+      chart1XAxis: {
+        layperson: "Stock price when the option expires",
+        tradfi: "Stock price at expiry",
+        defi: "Spot at expiry"
+      },
+      chart1YAxis: {
+        layperson: "Payoff ($)",
+        tradfi: "Payoff ($)",
+        defi: "Payoff ($)"
+      },
+      chart1AnnotLongCall: {
+        layperson: "Bought Call",
+        tradfi: "Long Call",
+        defi: "Long Call"
+      },
+      chart1AnnotShortPut: {
+        layperson: "Sold Put",
+        tradfi: "Short Put",
+        defi: "Short Put"
+      },
+      chart1AnnotCminusP: {
+        layperson: "Call minus Put",
+        tradfi: "C - P",
+        defi: "C - P"
+      },
+      chart1AnnotForward: {
+        layperson: "Stock minus locked-in price",
+        tradfi: "S - K (forward)",
+        defi: "S - K (forward)"
+      },
+      chart2Title: {
+        layperson: "Recreating Stock Ownership Using Options",
+        tradfi: "Synthetic Long Stock",
+        defi: "Synthetic Long (On-Chain Replication)"
+      },
+      chart2XAxis: {
+        layperson: "Stock price when the option expires",
+        tradfi: "Stock price at expiry",
+        defi: "Spot at expiry"
+      },
+      chart2YAxis: {
+        layperson: "Profit / Loss ($)",
+        tradfi: "Profit / Loss ($)",
+        defi: "P&L ($)"
+      },
+      chart2AnnotLongCall: {
+        layperson: "Bought Call",
+        tradfi: "Long Call",
+        defi: "Long Call"
+      },
+      chart2AnnotShortPut: {
+        layperson: "Sold Put",
+        tradfi: "Short Put",
+        defi: "Short Put (written)"
+      },
+      chart2AnnotSyntheticStock: {
+        layperson: "Options acting like stock",
+        tradfi: "Synthetic Stock",
+        defi: "Synthetic Spot"
+      },
+      chart2AnnotActualStock: {
+        layperson: "Real Stock",
+        tradfi: "Actual Stock",
+        defi: "Spot Position"
+      },
+      chart3Title: {
+        layperson: "Checking Whether Prices Match the Formula",
+        tradfi: "Parity Violation Detector",
+        defi: "Parity Violation Detector (Arb Scanner)"
+      },
+      chart3XAxis: {
+        layperson: "Current stock price ($)",
+        tradfi: "Spot price ($)",
+        defi: "Spot price ($)"
+      },
+      chart3YAxis: {
+        layperson: "How far prices are from the formula",
+        tradfi: "C - P - (S - PV(K))",
+        defi: "C - P - (S - PV(K))"
+      },
+      chart3AnnotTxnCost: {
+        layperson: "Trading costs make profit impossible here",
+        tradfi: "Transaction cost zone",
+        defi: "Gas + spread zone (no arb)"
+      },
+      chart3AnnotParityError: {
+        layperson: "Formula mismatch (should be zero)",
+        tradfi: "Parity error (BS: always 0)",
+        defi: "Parity error (BS: always 0)"
+      },
+      simplificationNote: {
+        layperson: "This formula assumes you can only use the option on its expiration date (not before), the stock pays no dividends, there are no trading fees, and you can trade any time. With options that can be used early or stocks that pay dividends, the formula becomes an approximation. In real markets, small mismatches exist but are too small to profit from after accounting for trading costs.",
+        tradfi: "Put-call parity assumes European-style options (exercise only at expiration), no dividends, no transaction costs, and continuous trading. For American options with dividends, the parity relationship becomes an inequality. In real markets, small deviations exist within the bid-ask spread and are not profitably exploitable.",
+        defi: "Put-call parity assumes European-style settlement, no dividends, no transaction costs, and continuous trading. On-chain, gas costs and AMM spreads widen the no-arbitrage band. Parity violations on protocols like Lyra or Opyn can theoretically be exploited via flash loans (atomic borrow, trade both legs, repay), but MEV searchers and gas costs typically close the window. Smart contract risk adds a premium not captured by the formula."
+      },
+      quizTitle: {
+        layperson: "Check Your Understanding",
+        tradfi: "Check Your Understanding",
+        defi: "Check Your Understanding"
+      },
+      quiz1Question: {
+        layperson: "A call option (right to buy) costs $12, and the put option (right to sell) at the same locked-in price costs $8. The discounted locked-in price is $95. What should the current stock price be for the formula to balance?",
+        tradfi: "A European call costs $12, the put at the same strike costs $8, and the present value of the strike is $95. What should the stock price be (approximately) for put-call parity to hold?",
+        defi: "An on-chain European call is priced at $12, the put at the same strike is $8, and PV(K) = $95. What spot price satisfies parity?"
+      },
+      quiz1Misconception: {
+        layperson: "People think call and put prices are unrelated to each other",
+        tradfi: "People treat calls and puts as independent instruments",
+        defi: "People treat on-chain calls and puts as independent instruments instead of linked by parity"
+      },
+      quiz1Opt99: {
+        layperson: "$99",
+        tradfi: "$99",
+        defi: "$99"
+      },
+      quiz1Opt87: {
+        layperson: "$87",
+        tradfi: "$87",
+        defi: "$87"
+      },
+      quiz1Opt103: {
+        layperson: "$103",
+        tradfi: "$103",
+        defi: "$103"
+      },
+      quiz1Opt107: {
+        layperson: "$107",
+        tradfi: "$107",
+        defi: "$107"
+      },
+      quiz1Explanation: {
+        layperson: "The formula says: call price minus put price = stock price minus discounted locked-in price. Rearranging: stock price = call price - put price + discounted locked-in price = 12 - 8 + 95 = $99. If the stock traded at any other price, traders could lock in a risk-free profit by buying the cheap side and selling the expensive side, which would push prices back into balance. This is not just a pattern -- it is enforced by profit-seeking traders.",
+        tradfi: "Put-call parity: C - P = S - PV(K). So S = C - P + PV(K) = 12 - 8 + 95 = $99. If the stock traded at any other price, arbitrageurs would buy the cheap side and sell the expensive side, forcing prices back to parity. This is not a statistical relationship -- it is enforced by the absence of arbitrage.",
+        defi: "Parity: C - P = S - PV(K). S = C - P + PV(K) = 12 - 8 + 95 = $99. On a protocol like Lyra, if the AMM mispriced spot vs options such that S deviated from $99, an arbitrageur (or MEV bot) could flash-loan capital, trade both legs atomically, and extract the difference. The no-arbitrage constraint is the same on-chain as off-chain; only the enforcement mechanism differs."
+      },
+      quiz1Wrong87: {
+        layperson: "This comes from subtracting in the wrong order. The correct calculation is: stock price = call price - put price + discounted locked-in price = 12 - 8 + 95 = $99.",
+        tradfi: "This might come from S = PV(K) - C + P = 95 - 12 + 8. The signs are reversed. The correct formula is S = C - P + PV(K).",
+        defi: "Sign error: S = PV(K) - C + P = 95 - 12 + 8 = $91 (not $87 either). The correct formula is S = C - P + PV(K) = $99."
+      },
+      quiz1Wrong103: {
+        layperson: "This might come from using the locked-in price instead of its discounted value. The call-minus-put difference is 12 - 8 = 4. The stock price minus discounted locked-in price should also be 4. So stock price = 95 + 4 = $99.",
+        tradfi: "This might confuse the strike with PV(K). Check: C - P = 12 - 8 = 4. S - PV(K) should also equal 4. So S = 99.",
+        defi: "Likely confusing strike K with PV(K). C - P = 4, so S - PV(K) = 4, giving S = 99. The discount factor matters."
+      },
+      quiz1Wrong107: {
+        layperson: "This is too high. The correct calculation: stock price = 12 - 8 + 95 = $99.",
+        tradfi: "This overestimates significantly. The correct calculation: S = C - P + PV(K) = 12 - 8 + 95 = 99.",
+        defi: "Overestimate. S = C - P + PV(K) = 12 - 8 + 95 = $99."
+      },
+      quiz2Question: {
+        layperson: "You want a position that behaves exactly like owning 100 shares of stock, but you cannot buy the stock directly. Using options with a locked-in price of $100, what combination recreates stock ownership?",
+        tradfi: "You want to hold a position economically equivalent to owning 100 shares of stock, but you cannot buy the stock directly. Using options at strike $100, what position replicates long stock?",
+        defi: "You want synthetic long exposure to an asset but cannot acquire spot (e.g., token not listed on your CEX). Using on-chain options at strike $100, what position replicates long spot?"
+      },
+      quiz2Misconception: {
+        layperson: "People do not realize you can use options to recreate the behavior of owning stock",
+        tradfi: "People don't realize options can synthetically replicate any position",
+        defi: "People do not realize on-chain options can synthetically replicate spot exposure without holding the underlying token"
+      },
+      quiz2OptStraddle: {
+        layperson: "Buy a call (right to buy) + Buy a put (right to sell)",
+        tradfi: "Buy call + Buy put",
+        defi: "Buy call + Buy put (straddle)"
+      },
+      quiz2OptSynthetic: {
+        layperson: "Buy a call + Sell a put (same locked-in price) + put the discounted locked-in price in a safe investment",
+        tradfi: "Buy call + Sell put (same strike) + lend PV(K)",
+        defi: "Buy call + Write put (same strike) + deposit PV(K) in a lending protocol"
+      },
+      quiz2OptReverse: {
+        layperson: "Sell a call + Buy a put",
+        tradfi: "Sell call + Buy put",
+        defi: "Sell call + Buy put (synthetic short)"
+      },
+      quiz2OptTwoCalls: {
+        layperson: "Buy two calls (two rights to buy)",
+        tradfi: "Buy two calls",
+        defi: "Buy two calls (2x leveraged upside)"
+      },
+      quiz2Explanation: {
+        layperson: "The formula says: stock price = call price - put price + discounted locked-in price. So buying a call, selling a put, and putting money in a safe investment recreates stock ownership. Here is why it works: if the stock ends up above the locked-in price, you use your call to buy at the locked-in price. If the stock ends up below, the person you sold the put to makes you buy at the locked-in price. Either way, you end up owning the stock. The money you set aside in the safe investment grows to exactly cover the locked-in price. Traders use this when stocks are hard to buy directly or when options trade more easily.",
+        tradfi: "From put-call parity: S = C - P + PV(K). Long Call + Short Put + Lending PV(K) = Long Stock. At expiry: if S > K, you exercise the call (gain S-K) and the put expires worthless. If S < K, the put is exercised against you (you buy at K). Either way, you end up owning the stock. The lent PV(K) grows to K, which covers the strike payment. This synthetic stock replication is used in practice when stocks are hard to borrow or when option markets are more liquid.",
+        defi: "From parity: S = C - P + PV(K). Long call + short put + deposit PV(K) in Aave/Compound = synthetic long spot. At expiry: if spot > K, your call settles ITM; if spot < K, your written put is assigned. Either way, net exposure equals holding spot. The deposited PV(K) accrues yield to cover the strike. On-chain, this lets you get synthetic exposure to a token via DeFi options protocols without needing spot liquidity or bridging the token."
+      },
+      quiz2WrongStraddle: {
+        layperson: "Buying both a call and a put creates a position that profits when the stock makes a big move in either direction. This is not the same as owning stock, which simply goes up when the stock goes up and down when the stock goes down.",
+        tradfi: "Buying both a call and a put (a straddle) creates a position that profits from large moves in either direction. This is NOT equivalent to owning stock, which has a linear payoff.",
+        defi: "A straddle (long call + long put) profits from large moves in either direction (long vol). It is not equivalent to spot exposure, which has linear P&L. Straddles are a vol bet, not a directional bet."
+      },
+      quiz2WrongReverse: {
+        layperson: "Selling a call and buying a put creates a position that behaves like betting AGAINST the stock (profiting when it falls). You need the opposite: a position that profits when the stock rises.",
+        tradfi: "Selling a call and buying a put creates synthetic SHORT stock, not long stock. The signs are reversed from what you need.",
+        defi: "Selling a call + buying a put = synthetic short. The signs are flipped. You would profit when spot drops, not rises."
+      },
+      quiz2WrongTwoCalls: {
+        layperson: "Two calls give you double the profit if the stock goes above the locked-in price, but you get nothing if it stays below. Stock ownership gives you exposure at every price level, not just above a threshold.",
+        tradfi: "Two calls gives you double the upside exposure above the strike but zero exposure below it. This is not equivalent to stock ownership, which has linear exposure at all prices.",
+        defi: "Two calls give 2x delta above strike but zero exposure below. This is leveraged upside, not spot replication. Spot has linear delta = 1 at all prices."
+      },
+      quiz3Question: {
+        layperson: "You see these market prices: Call (right to buy) = $15, Put (right to sell) = $7, Stock = $100, Locked-in price = $100, Discounted locked-in price = $97. Can a trader lock in a risk-free profit?",
+        tradfi: "You observe: Call = $15, Put = $7, Stock = $100, Strike = $100, PV(K) = $97. Is there an arbitrage opportunity?",
+        defi: "On-chain option prices: Call = $15, Put = $7, Spot = $100, Strike = $100, PV(K) = $97. Is there a flash-loan arbitrage opportunity?"
+      },
+      quiz3Misconception: {
+        layperson: "People do not check whether option prices match the formula",
+        tradfi: "People don't check parity in practice",
+        defi: "People do not check on-chain option pricing against parity constraints"
+      },
+      quiz3OptNo: {
+        layperson: "No, the prices are in balance",
+        tradfi: "No, prices are consistent",
+        defi: "No, prices are consistent"
+      },
+      quiz3OptYesCall: {
+        layperson: "Yes: call minus put = 8, but stock minus discounted locked-in price = 3. The call costs too much (or the put costs too little)",
+        tradfi: "Yes: C - P = 8 but S - PV(K) = 3. The call is overpriced (or put underpriced)",
+        defi: "Yes: C - P = 8 but S - PV(K) = 3. The call is overpriced relative to the put. Flash-loan extractable."
+      },
+      quiz3OptShort: {
+        layperson: "Yes, but only if you can bet against a stock you do not own",
+        tradfi: "Yes, but only if you can short sell",
+        defi: "Yes, but only if you can short the underlying on a DEX"
+      },
+      quiz3OptDepends: {
+        layperson: "Cannot tell without knowing how much the stock price jumps around",
+        tradfi: "Cannot determine without knowing volatility",
+        defi: "Cannot determine without knowing IV"
+      },
+      quiz3Explanation: {
+        layperson: "Check the formula: call minus put = 15 - 7 = 8. Stock minus discounted locked-in price = 100 - 97 = 3. These two numbers should be equal, but 8 does not equal 3. The call-minus-put side is too high, meaning the call is overpriced (or the put is underpriced). A trader can profit risk-free: sell the expensive call, buy the cheap put, buy the stock, and borrow the discounted locked-in price. This locks in a $5 per share profit with no risk.",
+        tradfi: "Check parity: C - P = 15 - 7 = 8. S - PV(K) = 100 - 97 = 3. These should be equal, but 8 != 3. The left side is too high: the call is overpriced relative to the put (or equivalently, the put is underpriced). The arbitrage: sell the expensive side (sell call, buy put) and buy the cheap side (buy stock, borrow PV(K)). Profit = 8 - 3 = $5 per share, risk-free.",
+        defi: "Parity check: C - P = 15 - 7 = 8. S - PV(K) = 100 - 97 = 3. Mismatch = $5. On-chain, a flash-loan bot could: (1) borrow capital, (2) sell the overpriced call, buy the put, and buy spot atomically, (3) repay the loan, pocketing ~$5 minus gas. In practice, MEV searchers monitor for exactly this type of parity violation on protocols like Lyra and Opyn."
+      },
+      quiz3WrongNo: {
+        layperson: "Check the numbers: call minus put = 8 and stock minus discounted locked-in price = 3. These are not equal, so the formula is violated. A risk-free profit opportunity exists.",
+        tradfi: "Check the numbers: C - P = 8 and S - PV(K) = 3. These are not equal, so parity is violated. An arbitrage exists.",
+        defi: "C - P = 8 and S - PV(K) = 3. Mismatch of $5. Parity is violated. An atomic arb opportunity exists."
+      },
+      quiz3WrongShort: {
+        layperson: "Some trading strategies require betting against stocks you do not own, but this one does not. Here, you are buying the stock. You sell the overpriced call and buy the underpriced put along with the stock.",
+        tradfi: "While short selling is needed for some arbitrage strategies, in this case you are buying stock (not shorting). You sell the overpriced call and buy the underpriced put + stock.",
+        defi: "This arb does not require shorting. You buy spot and sell the overpriced call + buy the cheap put. On-chain, no borrow needed for the spot leg; a flash loan covers the capital requirement."
+      },
+      quiz3WrongDepends: {
+        layperson: "This formula works regardless of how much the stock price jumps around. The relationship between call price, put price, stock price, and discounted locked-in price does not depend on volatility at all. It is enforced by profit-seeking traders, not derived from a pricing model.",
+        tradfi: "Put-call parity holds regardless of volatility. The relationship C - P = S - PV(K) does not involve volatility at all. It is a no-arbitrage relationship, not a pricing model.",
+        defi: "Parity holds regardless of IV. C - P = S - PV(K) contains no vol term. It is a no-arbitrage identity, not a pricing model. IV affects individual option prices but not the parity relationship between them."
+      }
+    };
+
+    // --- Toggle button ---
+
+    document.querySelector('nav').appendChild(createModeSelector());
+
+    // --- Controls ---
+
+    const controlsEl = document.getElementById("controls");
+
+    const sliderConfigs = [
+      { id: "strike", label: CONTENT.sliderStrike, min: 50, max: 150, step: 1, value: 100, format: v => "$" + v },
+      { id: "spot", label: CONTENT.sliderSpot, min: 50, max: 150, step: 1, value: 100, format: v => "$" + v },
+      { id: "rate", label: CONTENT.sliderRate, min: 0, max: 10, step: 0.25, value: 5, format: v => v.toFixed(2) + "%" },
+      { id: "time", label: CONTENT.sliderTime, min: 0.1, max: 2, step: 0.1, value: 1, format: v => v.toFixed(1) + " yr" },
+      { id: "vol", label: CONTENT.sliderVol, min: 10, max: 60, step: 1, value: 25, format: v => v + "%" },
+    ];
+
+    const panel = createSliderPanel(CONTENT.panelTitle, sliderConfigs, () => updateAll());
+    controlsEl.appendChild(panel.element);
+
+    // --- Visuals ---
+
+    const visualsEl = document.getElementById("visuals");
+
+    // Readout boxes
+    const readoutDiv = document.createElement("div");
+    readoutDiv.className = "readout";
+
+    function makeReadout(labelContent, id) {
+      const item = document.createElement("div");
+      item.className = "readout-item";
+      const lbl = document.createElement("div");
+      lbl.className = "readout-label";
+      lbl.textContent = t(labelContent);
+      lbl.dataset.readoutKey = id;
+      const val = document.createElement("div");
+      val.className = "readout-value";
+      val.id = id;
+      val.textContent = "--";
+      item.appendChild(lbl);
+      item.appendChild(val);
+      readoutDiv.appendChild(item);
+      return val;
+    }
+
+    const readCallPrice = makeReadout(CONTENT.readoutCallPrice, "rd-call");
+    const readPutPrice = makeReadout(CONTENT.readoutPutPrice, "rd-put");
+    const readCminusP = makeReadout(CONTENT.readoutCminusP, "rd-c-minus-p");
+    const readSminusPVK = makeReadout(CONTENT.readoutSminusPVK, "rd-s-minus-pvk");
+    const readParityError = makeReadout(CONTENT.readoutParityError, "rd-parity-error");
+    const readForwardPrice = makeReadout(CONTENT.readoutForwardPrice, "rd-forward");
+
+    visualsEl.appendChild(readoutDiv);
+
+    // Readout label content map for mode change updates
+    const readoutLabelMap = {
+      "rd-call": CONTENT.readoutCallPrice,
+      "rd-put": CONTENT.readoutPutPrice,
+      "rd-c-minus-p": CONTENT.readoutCminusP,
+      "rd-s-minus-pvk": CONTENT.readoutSminusPVK,
+      "rd-parity-error": CONTENT.readoutParityError,
+      "rd-forward": CONTENT.readoutForwardPrice
+    };
+
+    // Chart 1: Put-Call Parity Payoff Decomposition
+    const chart1Container = document.createElement("div");
+    chart1Container.className = "chart-container";
+    const chart1Title = document.createElement("h3");
+    chart1Title.textContent = t(CONTENT.chart1Title);
+    const chart1Canvas = document.createElement("canvas");
+    chart1Canvas.style.width = "100%";
+    chart1Canvas.style.height = "300px";
+    chart1Container.appendChild(chart1Title);
+    chart1Container.appendChild(chart1Canvas);
+    visualsEl.appendChild(chart1Container);
+
+    // Chart 2: Synthetic Long Stock
+    const chart2Container = document.createElement("div");
+    chart2Container.className = "chart-container";
+    const chart2Title = document.createElement("h3");
+    chart2Title.textContent = t(CONTENT.chart2Title);
+    const chart2Canvas = document.createElement("canvas");
+    chart2Canvas.style.width = "100%";
+    chart2Canvas.style.height = "300px";
+    chart2Container.appendChild(chart2Title);
+    chart2Container.appendChild(chart2Canvas);
+    visualsEl.appendChild(chart2Container);
+
+    // Chart 3: Parity Violation Detector
+    const chart3Container = document.createElement("div");
+    chart3Container.className = "chart-container";
+    const chart3Title = document.createElement("h3");
+    chart3Title.textContent = t(CONTENT.chart3Title);
+    const chart3Canvas = document.createElement("canvas");
+    chart3Canvas.style.width = "100%";
+    chart3Canvas.style.height = "300px";
+    chart3Container.appendChild(chart3Title);
+    chart3Container.appendChild(chart3Canvas);
+    visualsEl.appendChild(chart3Container);
+
+    // Simplification note
+    const noteDiv = document.createElement("p");
+    noteDiv.className = "simplification-note";
+    noteDiv.id = "simplification-note";
+    noteDiv.textContent = t(CONTENT.simplificationNote);
+    visualsEl.appendChild(noteDiv);
+
+    // --- Quiz ---
+
+    const quizEl = document.getElementById("quiz-container");
+
+    const quiz = createQuiz(CONTENT.quizTitle, [
+      {
+        id: "pcp-identity",
+        question: CONTENT.quiz1Question,
+        misconception: CONTENT.quiz1Misconception,
+        options: [
+          { label: CONTENT.quiz1Opt99, value: "99" },
+          { label: CONTENT.quiz1Opt87, value: "87" },
+          { label: CONTENT.quiz1Opt103, value: "103" },
+          { label: CONTENT.quiz1Opt107, value: "107" }
+        ],
+        correctValue: "99",
+        explanation: CONTENT.quiz1Explanation,
+        wrongExplanations: {
+          "87": CONTENT.quiz1Wrong87,
+          "103": CONTENT.quiz1Wrong103,
+          "107": CONTENT.quiz1Wrong107
+        }
+      },
+      {
+        id: "pcp-synthetic",
+        question: CONTENT.quiz2Question,
+        misconception: CONTENT.quiz2Misconception,
+        options: [
+          { label: CONTENT.quiz2OptStraddle, value: "straddle" },
+          { label: CONTENT.quiz2OptSynthetic, value: "synthetic" },
+          { label: CONTENT.quiz2OptReverse, value: "reverse" },
+          { label: CONTENT.quiz2OptTwoCalls, value: "twocalls" }
+        ],
+        correctValue: "synthetic",
+        explanation: CONTENT.quiz2Explanation,
+        wrongExplanations: {
+          "straddle": CONTENT.quiz2WrongStraddle,
+          "reverse": CONTENT.quiz2WrongReverse,
+          "twocalls": CONTENT.quiz2WrongTwoCalls
+        }
+      },
+      {
+        id: "pcp-arbitrage",
+        question: CONTENT.quiz3Question,
+        misconception: CONTENT.quiz3Misconception,
+        options: [
+          { label: CONTENT.quiz3OptNo, value: "no" },
+          { label: CONTENT.quiz3OptYesCall, value: "yes-call" },
+          { label: CONTENT.quiz3OptShort, value: "short" },
+          { label: CONTENT.quiz3OptDepends, value: "depends" }
+        ],
+        correctValue: "yes-call",
+        explanation: CONTENT.quiz3Explanation,
+        wrongExplanations: {
+          "no": CONTENT.quiz3WrongNo,
+          "short": CONTENT.quiz3WrongShort,
+          "depends": CONTENT.quiz3WrongDepends
+        }
+      }
+    ]);
+
+    quizEl.appendChild(quiz);
+
+    // --- Mode change handler ---
+
+    onModeChange(() => {
+      // Update page title and intro
+      document.getElementById("page-title").textContent = t(CONTENT.title);
+      document.getElementById("page-intro").innerHTML = t(CONTENT.intro);
+
+      // Update simplification note
+      document.getElementById("simplification-note").textContent = t(CONTENT.simplificationNote);
+
+      // Update readout labels
+      for (const [id, content] of Object.entries(readoutLabelMap)) {
+        const labelEl = readoutDiv.querySelector(`[data-readout-key="${id}"]`);
+        if (labelEl) labelEl.textContent = t(content);
+      }
+
+      // Update chart titles
+      chart1Title.textContent = t(CONTENT.chart1Title);
+      chart2Title.textContent = t(CONTENT.chart2Title);
+      chart3Title.textContent = t(CONTENT.chart3Title);
+
+      // Re-render charts to update canvas text
+      updateAll();
+    });
+
+    // --- Rendering ---
+
+    function getParams() {
+      const vals = panel.getValues();
+      return {
+        K: vals.strike,
+        S: vals.spot,
+        r: vals.rate / 100,
+        T: vals.time,
+        sigma: vals.vol / 100,
+      };
+    }
+
+    function updateReadouts(p) {
+      const C = bsCallPrice(p.S, p.K, p.T, p.r, p.sigma);
+      const P = bsPutPrice(p.S, p.K, p.T, p.r, p.sigma);
+      const pvK = p.K * Math.exp(-p.r * p.T);
+      const cMinusP = C - P;
+      const sMinusPvK = p.S - pvK;
+      const parityError = Math.abs(cMinusP - sMinusPvK);
+      const forwardPrice = p.S * Math.exp(p.r * p.T);
+
+      readCallPrice.textContent = "$" + C.toFixed(2);
+      readPutPrice.textContent = "$" + P.toFixed(2);
+      readCminusP.textContent = "$" + cMinusP.toFixed(2);
+      readSminusPVK.textContent = "$" + sMinusPvK.toFixed(2);
+
+      readParityError.textContent = "$" + parityError.toFixed(4);
+      readParityError.className = "readout-value " + (parityError < 0.01 ? "success" : "danger");
+
+      readForwardPrice.textContent = "$" + forwardPrice.toFixed(2);
+    }
+
+    function drawChart1(p) {
+      // Put-Call Parity Payoff Decomposition
+      const xMin = p.K - 50;
+      const xMax = p.K + 50;
+      const steps = 200;
+      const step = (xMax - xMin) / steps;
+
+      const spots = [];
+      const longCallPayoffs = [];
+      const shortPutPayoffs = [];
+      const combinedPayoffs = [];
+      const forwardPayoffs = [];
+
+      for (let i = 0; i <= steps; i++) {
+        const sT = xMin + i * step;
+        spots.push(sT);
+
+        const lc = callPayoff(sT, p.K);
+        const sp = -putPayoff(sT, p.K);
+
+        longCallPayoffs.push(lc);
+        shortPutPayoffs.push(sp);
+        combinedPayoffs.push(lc + sp);
+        forwardPayoffs.push(sT - p.K);
+      }
+
+      const allVals = [...longCallPayoffs, ...shortPutPayoffs, ...combinedPayoffs, ...forwardPayoffs];
+      const yMin = Math.min(...allVals) * 1.15;
+      const yMax = Math.max(...allVals) * 1.15;
+      const safeYMin = yMin >= 0 ? -5 : yMin;
+      const safeYMax = yMax <= 0 ? 5 : yMax;
+
+      const chart = createChart(chart1Canvas);
+      chart.setRange([xMin, xMax], [safeYMin, safeYMax]);
+      chart.clear();
+
+      const xTicks = autoTicks(xMin, xMax, 6);
+      const yTicks = autoTicks(safeYMin, safeYMax, 5);
+      chart.drawAxes(t(CONTENT.chart1XAxis), t(CONTENT.chart1YAxis), xTicks, yTicks);
+
+      // Zero line
+      chart.drawHorizontalLine(0, chart.colors.zero, true);
+
+      // Long Call payoff (blue)
+      chart.drawLine(spots, longCallPayoffs, chart.colors.primary, 2);
+
+      // Short Put payoff (red)
+      chart.drawLine(spots, shortPutPayoffs, chart.colors.secondary, 2);
+
+      // Combined (Call - Put) payoff (green, thicker)
+      chart.drawLine(spots, combinedPayoffs, chart.colors.tertiary, 3);
+
+      // Forward payoff (purple dashed) -- draw manually with setLineDash
+      const ctx = chart1Canvas.getContext("2d");
+      const dpr = window.devicePixelRatio || 1;
+      ctx.save();
+      ctx.strokeStyle = chart.colors.annotation;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(chart.toPixelX(spots[0]) * 1, chart.toPixelY(forwardPayoffs[0]) * 1);
+      for (let i = 1; i < spots.length; i++) {
+        ctx.lineTo(chart.toPixelX(spots[i]), chart.toPixelY(forwardPayoffs[i]));
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Annotations
+      chart.drawAnnotation(xMax - 15, longCallPayoffs[longCallPayoffs.length - 20] || 30, t(CONTENT.chart1AnnotLongCall), chart.colors.primary);
+      chart.drawAnnotation(xMin + 2, shortPutPayoffs[10] || -30, t(CONTENT.chart1AnnotShortPut), chart.colors.secondary);
+      chart.drawAnnotation(xMax - 18, combinedPayoffs[combinedPayoffs.length - 10] || 40, t(CONTENT.chart1AnnotCminusP), chart.colors.tertiary);
+      chart.drawAnnotation(xMin + 2, forwardPayoffs[20] || -20, t(CONTENT.chart1AnnotForward), chart.colors.annotation);
+    }
+
+    function drawChart2(p) {
+      // Synthetic Long Stock
+      const C = bsCallPrice(p.S, p.K, p.T, p.r, p.sigma);
+      const P = bsPutPrice(p.S, p.K, p.T, p.r, p.sigma);
+
+      const xMin = p.K - 50;
+      const xMax = p.K + 50;
+      const steps = 200;
+      const step = (xMax - xMin) / steps;
+
+      const spots = [];
+      const longCallProfits = [];
+      const shortPutProfits = [];
+      const combinedProfits = [];
+      const stockPL = [];
+
+      for (let i = 0; i <= steps; i++) {
+        const sT = xMin + i * step;
+        spots.push(sT);
+
+        const lcProfit = callProfit(sT, p.K, C);
+        const spProfit = -putProfit(sT, p.K, P);  // short put: receive premium, negative of long put profit
+
+        longCallProfits.push(lcProfit);
+        shortPutProfits.push(spProfit);
+        combinedProfits.push(lcProfit + spProfit);
+        stockPL.push(sT - p.S);
+      }
+
+      const allVals = [...longCallProfits, ...shortPutProfits, ...combinedProfits, ...stockPL];
+      const yMin = Math.min(...allVals) * 1.15;
+      const yMax = Math.max(...allVals) * 1.15;
+      const safeYMin = yMin >= 0 ? -5 : yMin;
+      const safeYMax = yMax <= 0 ? 5 : yMax;
+
+      const chart = createChart(chart2Canvas);
+      chart.setRange([xMin, xMax], [safeYMin, safeYMax]);
+      chart.clear();
+
+      const xTicks = autoTicks(xMin, xMax, 6);
+      const yTicks = autoTicks(safeYMin, safeYMax, 5);
+      chart.drawAxes(t(CONTENT.chart2XAxis), t(CONTENT.chart2YAxis), xTicks, yTicks);
+
+      // Zero line
+      chart.drawHorizontalLine(0, chart.colors.zero, true);
+
+      // Long Call profit (blue)
+      chart.drawLine(spots, longCallProfits, chart.colors.primary, 2);
+
+      // Short Put profit (red)
+      chart.drawLine(spots, shortPutProfits, chart.colors.secondary, 2);
+
+      // Combined profit (green, thicker)
+      chart.drawLine(spots, combinedProfits, chart.colors.tertiary, 3);
+
+      // Actual stock P&L (purple dashed)
+      const ctx = chart2Canvas.getContext("2d");
+      ctx.save();
+      ctx.strokeStyle = chart.colors.annotation;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(chart.toPixelX(spots[0]), chart.toPixelY(stockPL[0]));
+      for (let i = 1; i < spots.length; i++) {
+        ctx.lineTo(chart.toPixelX(spots[i]), chart.toPixelY(stockPL[i]));
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Annotations
+      chart.drawAnnotation(xMax - 18, longCallProfits[longCallProfits.length - 15] || 20, t(CONTENT.chart2AnnotLongCall), chart.colors.primary);
+      chart.drawAnnotation(xMin + 2, shortPutProfits[15] || -20, t(CONTENT.chart2AnnotShortPut), chart.colors.secondary);
+      chart.drawAnnotation(xMax - 22, combinedProfits[combinedProfits.length - 25] || 30, t(CONTENT.chart2AnnotSyntheticStock), chart.colors.tertiary);
+      chart.drawAnnotation(xMin + 2, stockPL[25] || -15, t(CONTENT.chart2AnnotActualStock), chart.colors.annotation);
+    }
+
+    function drawChart3(p) {
+      // Parity Violation Detector
+      const xMin = 50;
+      const xMax = 150;
+      const steps = 200;
+      const step = (xMax - xMin) / steps;
+
+      const spots = [];
+      const errors = [];
+      const pvK = p.K * Math.exp(-p.r * p.T);
+
+      for (let i = 0; i <= steps; i++) {
+        const s = xMin + i * step;
+        spots.push(s);
+
+        const C = bsCallPrice(s, p.K, p.T, p.r, p.sigma);
+        const P = bsPutPrice(s, p.K, p.T, p.r, p.sigma);
+        const error = C - P - (s - pvK);
+        errors.push(error);
+      }
+
+      const yMin = -2;
+      const yMax = 2;
+
+      const chart = createChart(chart3Canvas);
+      chart.setRange([xMin, xMax], [yMin, yMax]);
+      chart.clear();
+
+      const xTicks = autoTicks(xMin, xMax, 6);
+      const yTicks = autoTicks(yMin, yMax, 5);
+      chart.drawAxes(t(CONTENT.chart3XAxis), t(CONTENT.chart3YAxis), xTicks, yTicks);
+
+      // Zero line
+      chart.drawHorizontalLine(0, chart.colors.zero, false);
+
+      // Transaction cost band at +/- 0.50
+      const bandSpots = [xMin, xMax];
+      const bandUpper = [0.5, 0.5];
+      const bandLower = [-0.5, -0.5];
+
+      // Draw the band as shaded area
+      chart.drawArea(bandSpots, bandUpper, 0, chart.colors.warning, 0.12);
+      chart.drawArea(bandSpots, bandLower, 0, chart.colors.warning, 0.12);
+
+      // Band boundary lines (dashed)
+      chart.drawHorizontalLine(0.5, chart.colors.warning, true);
+      chart.drawHorizontalLine(-0.5, chart.colors.warning, true);
+
+      // Parity error line (should be flat at 0)
+      chart.drawLine(spots, errors, chart.colors.primary, 2);
+
+      // Annotations
+      chart.drawAnnotation(xMax - 30, 0.6, t(CONTENT.chart3AnnotTxnCost), chart.colors.warning);
+      chart.drawAnnotation(xMin + 2, 0.15, t(CONTENT.chart3AnnotParityError), chart.colors.primary);
+    }
+
+    function updateAll() {
+      const p = getParams();
+      updateReadouts(p);
+      drawChart1(p);
+      drawChart2(p);
+      drawChart3(p);
+    }
+
+    // Initial render
+    updateAll();
+  </script>
+</body>
+</html>

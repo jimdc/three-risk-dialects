@@ -1,0 +1,826 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Put-Call Parity and Synthetic Positions</title>
+  <link rel="stylesheet" href="../../site/style.css">
+</head>
+<body>
+
+  <nav>
+    <a href="../../site/index.html">Home</a>
+    <a href="../drawdown-recovery/index.html">Drawdown & Recovery</a>
+    <a href="../volatility/index.html">Volatility</a>
+    <a href="../order-book/index.html">Order Book</a>
+    <a href="../leverage-liquidation/index.html">Leverage & Liquidation</a>
+    <a href="../yield-curve/index.html">Yield Curve</a>
+    <a href="../bond-duration/index.html">Bond Duration</a>
+    <a href="../options-payoff/index.html">Option Payoff</a>
+    <a href="../put-call-parity/index.html">Put-Call Parity</a>
+    <a href="../dca-vs-lump-sum/index.html">DCA vs Lump Sum</a>
+    <a href="../../docs/methods.html">Methods</a>
+    <a href="../../docs/sources.html">Sources</a>
+  </nav>
+
+  <h1 id="page-title">Put-Call Parity and Synthetic Positions</h1>
+  <p id="page-intro">The iron law of option pricing: C - P = S - K&middot;e<sup>-rT</sup>. A call and a put at the same strike are not independent instruments. This relationship enables arbitrage enforcement and synthetic position construction.</p>
+
+  <div class="lab-layout">
+    <div class="lab-controls" id="controls"></div>
+    <div class="lab-visuals" id="visuals"></div>
+  </div>
+
+  <div id="quiz-container"></div>
+
+  <script type="module">
+    import {
+      callPayoff, putPayoff,
+      callProfit, putProfit,
+      bsCallPrice, bsPutPrice,
+      normCdf
+    } from "../../shared/math/options.js";
+
+    import { createChart, autoTicks } from "../../shared/charts/chart.js";
+    import { createSliderPanel } from "../../shared/components/slider.js";
+    import { createQuiz } from "../../shared/quiz/quiz.js";
+    import { t, onModeChange, createModeSelector } from "../../shared/i18n/jargon-toggle.js";
+
+    // --- Content ---
+
+    const CONTENT = {
+      title: {
+        layperson: "The Link Between Call and Put Prices",
+        tradfi: "Put-Call Parity and Synthetic Positions",
+        defi: "Put-Call Parity and Synthetic Positions (On-Chain)"
+      },
+      intro: {
+        layperson: 'Call price minus put price = stock price minus discounted locked-in price. If you know the price of a call option, you can figure out what the put must cost (and vice versa). When prices drift from this formula, traders can lock in a risk-free profit, which pushes prices back into line.',
+        tradfi: 'The iron law of option pricing: C - P = S - K\u00b7e<sup>-rT</sup>. A call and a put at the same strike are not independent instruments. This relationship enables arbitrage enforcement and synthetic position construction.',
+        defi: 'The iron law of option pricing: C - P = S - K\u00b7e<sup>-rT</sup>. On-chain options at the same strike are linked by this identity. Parity violations on DEX option protocols create flash-loan arbitrage opportunities; smart contracts can atomically enforce the relationship.'
+      },
+      panelTitle: {
+        layperson: "Settings",
+        tradfi: "Parameters",
+        defi: "Parameters"
+      },
+      sliderStrike: {
+        layperson: "Locked-in price (the price you can buy or sell at)",
+        tradfi: "Strike price (K)",
+        defi: "Strike price (K)"
+      },
+      sliderSpot: {
+        layperson: "Current stock price",
+        tradfi: "Spot price (S)",
+        defi: "Spot price (S)"
+      },
+      sliderRate: {
+        layperson: "Safe interest rate (government bond rate)",
+        tradfi: "Risk-free rate (r)",
+        defi: "Risk-free rate (r)"
+      },
+      sliderTime: {
+        layperson: "Time until the option expires",
+        tradfi: "Time to expiry (T)",
+        defi: "Time to expiry (T)"
+      },
+      sliderVol: {
+        layperson: "How much the stock price jumps around",
+        tradfi: "Volatility",
+        defi: "Implied volatility (IV)"
+      },
+      readoutCallPrice: {
+        layperson: "Call Price (right to buy)",
+        tradfi: "Call Price (C)",
+        defi: "Call Price (C)"
+      },
+      readoutPutPrice: {
+        layperson: "Put Price (right to sell)",
+        tradfi: "Put Price (P)",
+        defi: "Put Price (P)"
+      },
+      readoutCminusP: {
+        layperson: "Call price minus put price",
+        tradfi: "C - P",
+        defi: "C - P"
+      },
+      readoutSminusPVK: {
+        layperson: "Stock price minus discounted locked-in price",
+        tradfi: "S - Ke^(-rT)",
+        defi: "S - Ke^(-rT)"
+      },
+      readoutParityError: {
+        layperson: "Mismatch (should be zero)",
+        tradfi: "Parity Error",
+        defi: "Parity Error"
+      },
+      readoutForwardPrice: {
+        layperson: "Expected future price based on interest",
+        tradfi: "Forward Price",
+        defi: "Forward Price"
+      },
+      chart1Title: {
+        layperson: "How Call and Put Payoffs Combine",
+        tradfi: "Put-Call Parity Payoff Decomposition",
+        defi: "Put-Call Parity Payoff Decomposition"
+      },
+      chart1XAxis: {
+        layperson: "Stock price when the option expires",
+        tradfi: "Stock price at expiry",
+        defi: "Spot at expiry"
+      },
+      chart1YAxis: {
+        layperson: "Payoff ($)",
+        tradfi: "Payoff ($)",
+        defi: "Payoff ($)"
+      },
+      chart1AnnotLongCall: {
+        layperson: "Bought Call",
+        tradfi: "Long Call",
+        defi: "Long Call"
+      },
+      chart1AnnotShortPut: {
+        layperson: "Sold Put",
+        tradfi: "Short Put",
+        defi: "Short Put"
+      },
+      chart1AnnotCminusP: {
+        layperson: "Call minus Put",
+        tradfi: "C - P",
+        defi: "C - P"
+      },
+      chart1AnnotForward: {
+        layperson: "Stock minus locked-in price",
+        tradfi: "S - K (forward)",
+        defi: "S - K (forward)"
+      },
+      chart2Title: {
+        layperson: "Recreating Stock Ownership Using Options",
+        tradfi: "Synthetic Long Stock",
+        defi: "Synthetic Long (On-Chain Replication)"
+      },
+      chart2XAxis: {
+        layperson: "Stock price when the option expires",
+        tradfi: "Stock price at expiry",
+        defi: "Spot at expiry"
+      },
+      chart2YAxis: {
+        layperson: "Profit / Loss ($)",
+        tradfi: "Profit / Loss ($)",
+        defi: "P&L ($)"
+      },
+      chart2AnnotLongCall: {
+        layperson: "Bought Call",
+        tradfi: "Long Call",
+        defi: "Long Call"
+      },
+      chart2AnnotShortPut: {
+        layperson: "Sold Put",
+        tradfi: "Short Put",
+        defi: "Short Put (written)"
+      },
+      chart2AnnotSyntheticStock: {
+        layperson: "Options acting like stock",
+        tradfi: "Synthetic Stock",
+        defi: "Synthetic Spot"
+      },
+      chart2AnnotActualStock: {
+        layperson: "Real Stock",
+        tradfi: "Actual Stock",
+        defi: "Spot Position"
+      },
+      chart3Title: {
+        layperson: "Checking Whether Prices Match the Formula",
+        tradfi: "Parity Violation Detector",
+        defi: "Parity Violation Detector (Arb Scanner)"
+      },
+      chart3XAxis: {
+        layperson: "Current stock price ($)",
+        tradfi: "Spot price ($)",
+        defi: "Spot price ($)"
+      },
+      chart3YAxis: {
+        layperson: "How far prices are from the formula",
+        tradfi: "C - P - (S - PV(K))",
+        defi: "C - P - (S - PV(K))"
+      },
+      chart3AnnotTxnCost: {
+        layperson: "Trading costs make profit impossible here",
+        tradfi: "Transaction cost zone",
+        defi: "Gas + spread zone (no arb)"
+      },
+      chart3AnnotParityError: {
+        layperson: "Formula mismatch (should be zero)",
+        tradfi: "Parity error (BS: always 0)",
+        defi: "Parity error (BS: always 0)"
+      },
+      simplificationNote: {
+        layperson: "This formula assumes you can only use the option on its expiration date (not before), the stock pays no dividends, there are no trading fees, and you can trade any time. With options that can be used early or stocks that pay dividends, the formula becomes an approximation. In real markets, small mismatches exist but are too small to profit from after accounting for trading costs.",
+        tradfi: "Put-call parity assumes European-style options (exercise only at expiration), no dividends, no transaction costs, and continuous trading. For American options with dividends, the parity relationship becomes an inequality. In real markets, small deviations exist within the bid-ask spread and are not profitably exploitable.",
+        defi: "Put-call parity assumes European-style settlement, no dividends, no transaction costs, and continuous trading. On-chain, gas costs and AMM spreads widen the no-arbitrage band. Parity violations on protocols like Lyra or Opyn can theoretically be exploited via flash loans (atomic borrow, trade both legs, repay), but MEV searchers and gas costs typically close the window. Smart contract risk adds a premium not captured by the formula."
+      },
+      quizTitle: {
+        layperson: "Check Your Understanding",
+        tradfi: "Check Your Understanding",
+        defi: "Check Your Understanding"
+      },
+      quiz1Question: {
+        layperson: "A call option (right to buy) costs $12, and the put option (right to sell) at the same locked-in price costs $8. The discounted locked-in price is $95. What should the current stock price be for the formula to balance?",
+        tradfi: "A European call costs $12, the put at the same strike costs $8, and the present value of the strike is $95. What should the stock price be (approximately) for put-call parity to hold?",
+        defi: "An on-chain European call is priced at $12, the put at the same strike is $8, and PV(K) = $95. What spot price satisfies parity?"
+      },
+      quiz1Misconception: {
+        layperson: "People think call and put prices are unrelated to each other",
+        tradfi: "People treat calls and puts as independent instruments",
+        defi: "People treat on-chain calls and puts as independent instruments instead of linked by parity"
+      },
+      quiz1Opt99: {
+        layperson: "$99",
+        tradfi: "$99",
+        defi: "$99"
+      },
+      quiz1Opt87: {
+        layperson: "$87",
+        tradfi: "$87",
+        defi: "$87"
+      },
+      quiz1Opt103: {
+        layperson: "$103",
+        tradfi: "$103",
+        defi: "$103"
+      },
+      quiz1Opt107: {
+        layperson: "$107",
+        tradfi: "$107",
+        defi: "$107"
+      },
+      quiz1Explanation: {
+        layperson: "The formula says: call price minus put price = stock price minus discounted locked-in price. Rearranging: stock price = call price - put price + discounted locked-in price = 12 - 8 + 95 = $99. If the stock traded at any other price, traders could lock in a risk-free profit by buying the cheap side and selling the expensive side, which would push prices back into balance. This is not just a pattern -- it is enforced by profit-seeking traders.",
+        tradfi: "Put-call parity: C - P = S - PV(K). So S = C - P + PV(K) = 12 - 8 + 95 = $99. If the stock traded at any other price, arbitrageurs would buy the cheap side and sell the expensive side, forcing prices back to parity. This is not a statistical relationship -- it is enforced by the absence of arbitrage.",
+        defi: "Parity: C - P = S - PV(K). S = C - P + PV(K) = 12 - 8 + 95 = $99. On a protocol like Lyra, if the AMM mispriced spot vs options such that S deviated from $99, an arbitrageur (or MEV bot) could flash-loan capital, trade both legs atomically, and extract the difference. The no-arbitrage constraint is the same on-chain as off-chain; only the enforcement mechanism differs."
+      },
+      quiz1Wrong87: {
+        layperson: "This comes from subtracting in the wrong order. The correct calculation is: stock price = call price - put price + discounted locked-in price = 12 - 8 + 95 = $99.",
+        tradfi: "This might come from S = PV(K) - C + P = 95 - 12 + 8. The signs are reversed. The correct formula is S = C - P + PV(K).",
+        defi: "Sign error: S = PV(K) - C + P = 95 - 12 + 8 = $91 (not $87 either). The correct formula is S = C - P + PV(K) = $99."
+      },
+      quiz1Wrong103: {
+        layperson: "This might come from using the locked-in price instead of its discounted value. The call-minus-put difference is 12 - 8 = 4. The stock price minus discounted locked-in price should also be 4. So stock price = 95 + 4 = $99.",
+        tradfi: "This might confuse the strike with PV(K). Check: C - P = 12 - 8 = 4. S - PV(K) should also equal 4. So S = 99.",
+        defi: "Likely confusing strike K with PV(K). C - P = 4, so S - PV(K) = 4, giving S = 99. The discount factor matters."
+      },
+      quiz1Wrong107: {
+        layperson: "This is too high. The correct calculation: stock price = 12 - 8 + 95 = $99.",
+        tradfi: "This overestimates significantly. The correct calculation: S = C - P + PV(K) = 12 - 8 + 95 = 99.",
+        defi: "Overestimate. S = C - P + PV(K) = 12 - 8 + 95 = $99."
+      },
+      quiz2Question: {
+        layperson: "You want a position that behaves exactly like owning 100 shares of stock, but you cannot buy the stock directly. Using options with a locked-in price of $100, what combination recreates stock ownership?",
+        tradfi: "You want to hold a position economically equivalent to owning 100 shares of stock, but you cannot buy the stock directly. Using options at strike $100, what position replicates long stock?",
+        defi: "You want synthetic long exposure to an asset but cannot acquire spot (e.g., token not listed on your CEX). Using on-chain options at strike $100, what position replicates long spot?"
+      },
+      quiz2Misconception: {
+        layperson: "People do not realize you can use options to recreate the behavior of owning stock",
+        tradfi: "People don't realize options can synthetically replicate any position",
+        defi: "People do not realize on-chain options can synthetically replicate spot exposure without holding the underlying token"
+      },
+      quiz2OptStraddle: {
+        layperson: "Buy a call (right to buy) + Buy a put (right to sell)",
+        tradfi: "Buy call + Buy put",
+        defi: "Buy call + Buy put (straddle)"
+      },
+      quiz2OptSynthetic: {
+        layperson: "Buy a call + Sell a put (same locked-in price) + put the discounted locked-in price in a safe investment",
+        tradfi: "Buy call + Sell put (same strike) + lend PV(K)",
+        defi: "Buy call + Write put (same strike) + deposit PV(K) in a lending protocol"
+      },
+      quiz2OptReverse: {
+        layperson: "Sell a call + Buy a put",
+        tradfi: "Sell call + Buy put",
+        defi: "Sell call + Buy put (synthetic short)"
+      },
+      quiz2OptTwoCalls: {
+        layperson: "Buy two calls (two rights to buy)",
+        tradfi: "Buy two calls",
+        defi: "Buy two calls (2x leveraged upside)"
+      },
+      quiz2Explanation: {
+        layperson: "The formula says: stock price = call price - put price + discounted locked-in price. So buying a call, selling a put, and putting money in a safe investment recreates stock ownership. Here is why it works: if the stock ends up above the locked-in price, you use your call to buy at the locked-in price. If the stock ends up below, the person you sold the put to makes you buy at the locked-in price. Either way, you end up owning the stock. The money you set aside in the safe investment grows to exactly cover the locked-in price. Traders use this when stocks are hard to buy directly or when options trade more easily.",
+        tradfi: "From put-call parity: S = C - P + PV(K). Long Call + Short Put + Lending PV(K) = Long Stock. At expiry: if S > K, you exercise the call (gain S-K) and the put expires worthless. If S < K, the put is exercised against you (you buy at K). Either way, you end up owning the stock. The lent PV(K) grows to K, which covers the strike payment. This synthetic stock replication is used in practice when stocks are hard to borrow or when option markets are more liquid.",
+        defi: "From parity: S = C - P + PV(K). Long call + short put + deposit PV(K) in Aave/Compound = synthetic long spot. At expiry: if spot > K, your call settles ITM; if spot < K, your written put is assigned. Either way, net exposure equals holding spot. The deposited PV(K) accrues yield to cover the strike. On-chain, this lets you get synthetic exposure to a token via DeFi options protocols without needing spot liquidity or bridging the token."
+      },
+      quiz2WrongStraddle: {
+        layperson: "Buying both a call and a put creates a position that profits when the stock makes a big move in either direction. This is not the same as owning stock, which simply goes up when the stock goes up and down when the stock goes down.",
+        tradfi: "Buying both a call and a put (a straddle) creates a position that profits from large moves in either direction. This is NOT equivalent to owning stock, which has a linear payoff.",
+        defi: "A straddle (long call + long put) profits from large moves in either direction (long vol). It is not equivalent to spot exposure, which has linear P&L. Straddles are a vol bet, not a directional bet."
+      },
+      quiz2WrongReverse: {
+        layperson: "Selling a call and buying a put creates a position that behaves like betting AGAINST the stock (profiting when it falls). You need the opposite: a position that profits when the stock rises.",
+        tradfi: "Selling a call and buying a put creates synthetic SHORT stock, not long stock. The signs are reversed from what you need.",
+        defi: "Selling a call + buying a put = synthetic short. The signs are flipped. You would profit when spot drops, not rises."
+      },
+      quiz2WrongTwoCalls: {
+        layperson: "Two calls give you double the profit if the stock goes above the locked-in price, but you get nothing if it stays below. Stock ownership gives you exposure at every price level, not just above a threshold.",
+        tradfi: "Two calls gives you double the upside exposure above the strike but zero exposure below it. This is not equivalent to stock ownership, which has linear exposure at all prices.",
+        defi: "Two calls give 2x delta above strike but zero exposure below. This is leveraged upside, not spot replication. Spot has linear delta = 1 at all prices."
+      },
+      quiz3Question: {
+        layperson: "You see these market prices: Call (right to buy) = $15, Put (right to sell) = $7, Stock = $100, Locked-in price = $100, Discounted locked-in price = $97. Can a trader lock in a risk-free profit?",
+        tradfi: "You observe: Call = $15, Put = $7, Stock = $100, Strike = $100, PV(K) = $97. Is there an arbitrage opportunity?",
+        defi: "On-chain option prices: Call = $15, Put = $7, Spot = $100, Strike = $100, PV(K) = $97. Is there a flash-loan arbitrage opportunity?"
+      },
+      quiz3Misconception: {
+        layperson: "People do not check whether option prices match the formula",
+        tradfi: "People don't check parity in practice",
+        defi: "People do not check on-chain option pricing against parity constraints"
+      },
+      quiz3OptNo: {
+        layperson: "No, the prices are in balance",
+        tradfi: "No, prices are consistent",
+        defi: "No, prices are consistent"
+      },
+      quiz3OptYesCall: {
+        layperson: "Yes: call minus put = 8, but stock minus discounted locked-in price = 3. The call costs too much (or the put costs too little)",
+        tradfi: "Yes: C - P = 8 but S - PV(K) = 3. The call is overpriced (or put underpriced)",
+        defi: "Yes: C - P = 8 but S - PV(K) = 3. The call is overpriced relative to the put. Flash-loan extractable."
+      },
+      quiz3OptShort: {
+        layperson: "Yes, but only if you can bet against a stock you do not own",
+        tradfi: "Yes, but only if you can short sell",
+        defi: "Yes, but only if you can short the underlying on a DEX"
+      },
+      quiz3OptDepends: {
+        layperson: "Cannot tell without knowing how much the stock price jumps around",
+        tradfi: "Cannot determine without knowing volatility",
+        defi: "Cannot determine without knowing IV"
+      },
+      quiz3Explanation: {
+        layperson: "Check the formula: call minus put = 15 - 7 = 8. Stock minus discounted locked-in price = 100 - 97 = 3. These two numbers should be equal, but 8 does not equal 3. The call-minus-put side is too high, meaning the call is overpriced (or the put is underpriced). A trader can profit risk-free: sell the expensive call, buy the cheap put, buy the stock, and borrow the discounted locked-in price. This locks in a $5 per share profit with no risk.",
+        tradfi: "Check parity: C - P = 15 - 7 = 8. S - PV(K) = 100 - 97 = 3. These should be equal, but 8 != 3. The left side is too high: the call is overpriced relative to the put (or equivalently, the put is underpriced). The arbitrage: sell the expensive side (sell call, buy put) and buy the cheap side (buy stock, borrow PV(K)). Profit = 8 - 3 = $5 per share, risk-free.",
+        defi: "Parity check: C - P = 15 - 7 = 8. S - PV(K) = 100 - 97 = 3. Mismatch = $5. On-chain, a flash-loan bot could: (1) borrow capital, (2) sell the overpriced call, buy the put, and buy spot atomically, (3) repay the loan, pocketing ~$5 minus gas. In practice, MEV searchers monitor for exactly this type of parity violation on protocols like Lyra and Opyn."
+      },
+      quiz3WrongNo: {
+        layperson: "Check the numbers: call minus put = 8 and stock minus discounted locked-in price = 3. These are not equal, so the formula is violated. A risk-free profit opportunity exists.",
+        tradfi: "Check the numbers: C - P = 8 and S - PV(K) = 3. These are not equal, so parity is violated. An arbitrage exists.",
+        defi: "C - P = 8 and S - PV(K) = 3. Mismatch of $5. Parity is violated. An atomic arb opportunity exists."
+      },
+      quiz3WrongShort: {
+        layperson: "Some trading strategies require betting against stocks you do not own, but this one does not. Here, you are buying the stock. You sell the overpriced call and buy the underpriced put along with the stock.",
+        tradfi: "While short selling is needed for some arbitrage strategies, in this case you are buying stock (not shorting). You sell the overpriced call and buy the underpriced put + stock.",
+        defi: "This arb does not require shorting. You buy spot and sell the overpriced call + buy the cheap put. On-chain, no borrow needed for the spot leg; a flash loan covers the capital requirement."
+      },
+      quiz3WrongDepends: {
+        layperson: "This formula works regardless of how much the stock price jumps around. The relationship between call price, put price, stock price, and discounted locked-in price does not depend on volatility at all. It is enforced by profit-seeking traders, not derived from a pricing model.",
+        tradfi: "Put-call parity holds regardless of volatility. The relationship C - P = S - PV(K) does not involve volatility at all. It is a no-arbitrage relationship, not a pricing model.",
+        defi: "Parity holds regardless of IV. C - P = S - PV(K) contains no vol term. It is a no-arbitrage identity, not a pricing model. IV affects individual option prices but not the parity relationship between them."
+      }
+    };
+
+    // --- Toggle button ---
+
+    document.querySelector('nav').appendChild(createModeSelector());
+
+    // --- Controls ---
+
+    const controlsEl = document.getElementById("controls");
+
+    const sliderConfigs = [
+      { id: "strike", label: CONTENT.sliderStrike, min: 50, max: 150, step: 1, value: 100, format: v => "$" + v },
+      { id: "spot", label: CONTENT.sliderSpot, min: 50, max: 150, step: 1, value: 100, format: v => "$" + v },
+      { id: "rate", label: CONTENT.sliderRate, min: 0, max: 10, step: 0.25, value: 5, format: v => v.toFixed(2) + "%" },
+      { id: "time", label: CONTENT.sliderTime, min: 0.1, max: 2, step: 0.1, value: 1, format: v => v.toFixed(1) + " yr" },
+      { id: "vol", label: CONTENT.sliderVol, min: 10, max: 60, step: 1, value: 25, format: v => v + "%" },
+    ];
+
+    const panel = createSliderPanel(CONTENT.panelTitle, sliderConfigs, () => updateAll());
+    controlsEl.appendChild(panel.element);
+
+    // --- Visuals ---
+
+    const visualsEl = document.getElementById("visuals");
+
+    // Readout boxes
+    const readoutDiv = document.createElement("div");
+    readoutDiv.className = "readout";
+
+    function makeReadout(labelContent, id) {
+      const item = document.createElement("div");
+      item.className = "readout-item";
+      const lbl = document.createElement("div");
+      lbl.className = "readout-label";
+      lbl.textContent = t(labelContent);
+      lbl.dataset.readoutKey = id;
+      const val = document.createElement("div");
+      val.className = "readout-value";
+      val.id = id;
+      val.textContent = "--";
+      item.appendChild(lbl);
+      item.appendChild(val);
+      readoutDiv.appendChild(item);
+      return val;
+    }
+
+    const readCallPrice = makeReadout(CONTENT.readoutCallPrice, "rd-call");
+    const readPutPrice = makeReadout(CONTENT.readoutPutPrice, "rd-put");
+    const readCminusP = makeReadout(CONTENT.readoutCminusP, "rd-c-minus-p");
+    const readSminusPVK = makeReadout(CONTENT.readoutSminusPVK, "rd-s-minus-pvk");
+    const readParityError = makeReadout(CONTENT.readoutParityError, "rd-parity-error");
+    const readForwardPrice = makeReadout(CONTENT.readoutForwardPrice, "rd-forward");
+
+    visualsEl.appendChild(readoutDiv);
+
+    // Readout label content map for mode change updates
+    const readoutLabelMap = {
+      "rd-call": CONTENT.readoutCallPrice,
+      "rd-put": CONTENT.readoutPutPrice,
+      "rd-c-minus-p": CONTENT.readoutCminusP,
+      "rd-s-minus-pvk": CONTENT.readoutSminusPVK,
+      "rd-parity-error": CONTENT.readoutParityError,
+      "rd-forward": CONTENT.readoutForwardPrice
+    };
+
+    // Chart 1: Put-Call Parity Payoff Decomposition
+    const chart1Container = document.createElement("div");
+    chart1Container.className = "chart-container";
+    const chart1Title = document.createElement("h3");
+    chart1Title.textContent = t(CONTENT.chart1Title);
+    const chart1Canvas = document.createElement("canvas");
+    chart1Canvas.style.width = "100%";
+    chart1Canvas.style.height = "300px";
+    chart1Container.appendChild(chart1Title);
+    chart1Container.appendChild(chart1Canvas);
+    visualsEl.appendChild(chart1Container);
+
+    // Chart 2: Synthetic Long Stock
+    const chart2Container = document.createElement("div");
+    chart2Container.className = "chart-container";
+    const chart2Title = document.createElement("h3");
+    chart2Title.textContent = t(CONTENT.chart2Title);
+    const chart2Canvas = document.createElement("canvas");
+    chart2Canvas.style.width = "100%";
+    chart2Canvas.style.height = "300px";
+    chart2Container.appendChild(chart2Title);
+    chart2Container.appendChild(chart2Canvas);
+    visualsEl.appendChild(chart2Container);
+
+    // Chart 3: Parity Violation Detector
+    const chart3Container = document.createElement("div");
+    chart3Container.className = "chart-container";
+    const chart3Title = document.createElement("h3");
+    chart3Title.textContent = t(CONTENT.chart3Title);
+    const chart3Canvas = document.createElement("canvas");
+    chart3Canvas.style.width = "100%";
+    chart3Canvas.style.height = "300px";
+    chart3Container.appendChild(chart3Title);
+    chart3Container.appendChild(chart3Canvas);
+    visualsEl.appendChild(chart3Container);
+
+    // Simplification note
+    const noteDiv = document.createElement("p");
+    noteDiv.className = "simplification-note";
+    noteDiv.id = "simplification-note";
+    noteDiv.textContent = t(CONTENT.simplificationNote);
+    visualsEl.appendChild(noteDiv);
+
+    // --- Quiz ---
+
+    const quizEl = document.getElementById("quiz-container");
+
+    const quiz = createQuiz(CONTENT.quizTitle, [
+      {
+        id: "pcp-identity",
+        question: CONTENT.quiz1Question,
+        misconception: CONTENT.quiz1Misconception,
+        options: [
+          { label: CONTENT.quiz1Opt99, value: "99" },
+          { label: CONTENT.quiz1Opt87, value: "87" },
+          { label: CONTENT.quiz1Opt103, value: "103" },
+          { label: CONTENT.quiz1Opt107, value: "107" }
+        ],
+        correctValue: "99",
+        explanation: CONTENT.quiz1Explanation,
+        wrongExplanations: {
+          "87": CONTENT.quiz1Wrong87,
+          "103": CONTENT.quiz1Wrong103,
+          "107": CONTENT.quiz1Wrong107
+        }
+      },
+      {
+        id: "pcp-synthetic",
+        question: CONTENT.quiz2Question,
+        misconception: CONTENT.quiz2Misconception,
+        options: [
+          { label: CONTENT.quiz2OptStraddle, value: "straddle" },
+          { label: CONTENT.quiz2OptSynthetic, value: "synthetic" },
+          { label: CONTENT.quiz2OptReverse, value: "reverse" },
+          { label: CONTENT.quiz2OptTwoCalls, value: "twocalls" }
+        ],
+        correctValue: "synthetic",
+        explanation: CONTENT.quiz2Explanation,
+        wrongExplanations: {
+          "straddle": CONTENT.quiz2WrongStraddle,
+          "reverse": CONTENT.quiz2WrongReverse,
+          "twocalls": CONTENT.quiz2WrongTwoCalls
+        }
+      },
+      {
+        id: "pcp-arbitrage",
+        question: CONTENT.quiz3Question,
+        misconception: CONTENT.quiz3Misconception,
+        options: [
+          { label: CONTENT.quiz3OptNo, value: "no" },
+          { label: CONTENT.quiz3OptYesCall, value: "yes-call" },
+          { label: CONTENT.quiz3OptShort, value: "short" },
+          { label: CONTENT.quiz3OptDepends, value: "depends" }
+        ],
+        correctValue: "yes-call",
+        explanation: CONTENT.quiz3Explanation,
+        wrongExplanations: {
+          "no": CONTENT.quiz3WrongNo,
+          "short": CONTENT.quiz3WrongShort,
+          "depends": CONTENT.quiz3WrongDepends
+        }
+      }
+    ]);
+
+    quizEl.appendChild(quiz);
+
+    // --- Mode change handler ---
+
+    onModeChange(() => {
+      // Update page title and intro
+      document.getElementById("page-title").textContent = t(CONTENT.title);
+      document.getElementById("page-intro").innerHTML = t(CONTENT.intro);
+
+      // Update simplification note
+      document.getElementById("simplification-note").textContent = t(CONTENT.simplificationNote);
+
+      // Update readout labels
+      for (const [id, content] of Object.entries(readoutLabelMap)) {
+        const labelEl = readoutDiv.querySelector(`[data-readout-key="${id}"]`);
+        if (labelEl) labelEl.textContent = t(content);
+      }
+
+      // Update chart titles
+      chart1Title.textContent = t(CONTENT.chart1Title);
+      chart2Title.textContent = t(CONTENT.chart2Title);
+      chart3Title.textContent = t(CONTENT.chart3Title);
+
+      // Re-render charts to update canvas text
+      updateAll();
+    });
+
+    // --- Rendering ---
+
+    function getParams() {
+      const vals = panel.getValues();
+      return {
+        K: vals.strike,
+        S: vals.spot,
+        r: vals.rate / 100,
+        T: vals.time,
+        sigma: vals.vol / 100,
+      };
+    }
+
+    function updateReadouts(p) {
+      const C = bsCallPrice(p.S, p.K, p.T, p.r, p.sigma);
+      const P = bsPutPrice(p.S, p.K, p.T, p.r, p.sigma);
+      const pvK = p.K * Math.exp(-p.r * p.T);
+      const cMinusP = C - P;
+      const sMinusPvK = p.S - pvK;
+      const parityError = Math.abs(cMinusP - sMinusPvK);
+      const forwardPrice = p.S * Math.exp(p.r * p.T);
+
+      readCallPrice.textContent = "$" + C.toFixed(2);
+      readPutPrice.textContent = "$" + P.toFixed(2);
+      readCminusP.textContent = "$" + cMinusP.toFixed(2);
+      readSminusPVK.textContent = "$" + sMinusPvK.toFixed(2);
+
+      readParityError.textContent = "$" + parityError.toFixed(4);
+      readParityError.className = "readout-value " + (parityError < 0.01 ? "success" : "danger");
+
+      readForwardPrice.textContent = "$" + forwardPrice.toFixed(2);
+    }
+
+    function drawChart1(p) {
+      // Put-Call Parity Payoff Decomposition
+      const xMin = p.K - 50;
+      const xMax = p.K + 50;
+      const steps = 200;
+      const step = (xMax - xMin) / steps;
+
+      const spots = [];
+      const longCallPayoffs = [];
+      const shortPutPayoffs = [];
+      const combinedPayoffs = [];
+      const forwardPayoffs = [];
+
+      for (let i = 0; i <= steps; i++) {
+        const sT = xMin + i * step;
+        spots.push(sT);
+
+        const lc = callPayoff(sT, p.K);
+        const sp = -putPayoff(sT, p.K);
+
+        longCallPayoffs.push(lc);
+        shortPutPayoffs.push(sp);
+        combinedPayoffs.push(lc + sp);
+        forwardPayoffs.push(sT - p.K);
+      }
+
+      const allVals = [...longCallPayoffs, ...shortPutPayoffs, ...combinedPayoffs, ...forwardPayoffs];
+      const yMin = Math.min(...allVals) * 1.15;
+      const yMax = Math.max(...allVals) * 1.15;
+      const safeYMin = yMin >= 0 ? -5 : yMin;
+      const safeYMax = yMax <= 0 ? 5 : yMax;
+
+      const chart = createChart(chart1Canvas);
+      chart.setRange([xMin, xMax], [safeYMin, safeYMax]);
+      chart.clear();
+
+      const xTicks = autoTicks(xMin, xMax, 6);
+      const yTicks = autoTicks(safeYMin, safeYMax, 5);
+      chart.drawAxes(t(CONTENT.chart1XAxis), t(CONTENT.chart1YAxis), xTicks, yTicks);
+
+      // Zero line
+      chart.drawHorizontalLine(0, chart.colors.zero, true);
+
+      // Long Call payoff (blue)
+      chart.drawLine(spots, longCallPayoffs, chart.colors.primary, 2);
+
+      // Short Put payoff (red)
+      chart.drawLine(spots, shortPutPayoffs, chart.colors.secondary, 2);
+
+      // Combined (Call - Put) payoff (green, thicker)
+      chart.drawLine(spots, combinedPayoffs, chart.colors.tertiary, 3);
+
+      // Forward payoff (purple dashed) -- draw manually with setLineDash
+      const ctx = chart1Canvas.getContext("2d");
+      const dpr = window.devicePixelRatio || 1;
+      ctx.save();
+      ctx.strokeStyle = chart.colors.annotation;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(chart.toPixelX(spots[0]) * 1, chart.toPixelY(forwardPayoffs[0]) * 1);
+      for (let i = 1; i < spots.length; i++) {
+        ctx.lineTo(chart.toPixelX(spots[i]), chart.toPixelY(forwardPayoffs[i]));
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Annotations
+      chart.drawAnnotation(xMax - 15, longCallPayoffs[longCallPayoffs.length - 20] || 30, t(CONTENT.chart1AnnotLongCall), chart.colors.primary);
+      chart.drawAnnotation(xMin + 2, shortPutPayoffs[10] || -30, t(CONTENT.chart1AnnotShortPut), chart.colors.secondary);
+      chart.drawAnnotation(xMax - 18, combinedPayoffs[combinedPayoffs.length - 10] || 40, t(CONTENT.chart1AnnotCminusP), chart.colors.tertiary);
+      chart.drawAnnotation(xMin + 2, forwardPayoffs[20] || -20, t(CONTENT.chart1AnnotForward), chart.colors.annotation);
+    }
+
+    function drawChart2(p) {
+      // Synthetic Long Stock
+      const C = bsCallPrice(p.S, p.K, p.T, p.r, p.sigma);
+      const P = bsPutPrice(p.S, p.K, p.T, p.r, p.sigma);
+
+      const xMin = p.K - 50;
+      const xMax = p.K + 50;
+      const steps = 200;
+      const step = (xMax - xMin) / steps;
+
+      const spots = [];
+      const longCallProfits = [];
+      const shortPutProfits = [];
+      const combinedProfits = [];
+      const stockPL = [];
+
+      for (let i = 0; i <= steps; i++) {
+        const sT = xMin + i * step;
+        spots.push(sT);
+
+        const lcProfit = callProfit(sT, p.K, C);
+        const spProfit = -putProfit(sT, p.K, P);  // short put: receive premium, negative of long put profit
+
+        longCallProfits.push(lcProfit);
+        shortPutProfits.push(spProfit);
+        combinedProfits.push(lcProfit + spProfit);
+        stockPL.push(sT - p.S);
+      }
+
+      const allVals = [...longCallProfits, ...shortPutProfits, ...combinedProfits, ...stockPL];
+      const yMin = Math.min(...allVals) * 1.15;
+      const yMax = Math.max(...allVals) * 1.15;
+      const safeYMin = yMin >= 0 ? -5 : yMin;
+      const safeYMax = yMax <= 0 ? 5 : yMax;
+
+      const chart = createChart(chart2Canvas);
+      chart.setRange([xMin, xMax], [safeYMin, safeYMax]);
+      chart.clear();
+
+      const xTicks = autoTicks(xMin, xMax, 6);
+      const yTicks = autoTicks(safeYMin, safeYMax, 5);
+      chart.drawAxes(t(CONTENT.chart2XAxis), t(CONTENT.chart2YAxis), xTicks, yTicks);
+
+      // Zero line
+      chart.drawHorizontalLine(0, chart.colors.zero, true);
+
+      // Long Call profit (blue)
+      chart.drawLine(spots, longCallProfits, chart.colors.primary, 2);
+
+      // Short Put profit (red)
+      chart.drawLine(spots, shortPutProfits, chart.colors.secondary, 2);
+
+      // Combined profit (green, thicker)
+      chart.drawLine(spots, combinedProfits, chart.colors.tertiary, 3);
+
+      // Actual stock P&L (purple dashed)
+      const ctx = chart2Canvas.getContext("2d");
+      ctx.save();
+      ctx.strokeStyle = chart.colors.annotation;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.moveTo(chart.toPixelX(spots[0]), chart.toPixelY(stockPL[0]));
+      for (let i = 1; i < spots.length; i++) {
+        ctx.lineTo(chart.toPixelX(spots[i]), chart.toPixelY(stockPL[i]));
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+
+      // Annotations
+      chart.drawAnnotation(xMax - 18, longCallProfits[longCallProfits.length - 15] || 20, t(CONTENT.chart2AnnotLongCall), chart.colors.primary);
+      chart.drawAnnotation(xMin + 2, shortPutProfits[15] || -20, t(CONTENT.chart2AnnotShortPut), chart.colors.secondary);
+      chart.drawAnnotation(xMax - 22, combinedProfits[combinedProfits.length - 25] || 30, t(CONTENT.chart2AnnotSyntheticStock), chart.colors.tertiary);
+      chart.drawAnnotation(xMin + 2, stockPL[25] || -15, t(CONTENT.chart2AnnotActualStock), chart.colors.annotation);
+    }
+
+    function drawChart3(p) {
+      // Parity Violation Detector
+      const xMin = 50;
+      const xMax = 150;
+      const steps = 200;
+      const step = (xMax - xMin) / steps;
+
+      const spots = [];
+      const errors = [];
+      const pvK = p.K * Math.exp(-p.r * p.T);
+
+      for (let i = 0; i <= steps; i++) {
+        const s = xMin + i * step;
+        spots.push(s);
+
+        const C = bsCallPrice(s, p.K, p.T, p.r, p.sigma);
+        const P = bsPutPrice(s, p.K, p.T, p.r, p.sigma);
+        const error = C - P - (s - pvK);
+        errors.push(error);
+      }
+
+      const yMin = -2;
+      const yMax = 2;
+
+      const chart = createChart(chart3Canvas);
+      chart.setRange([xMin, xMax], [yMin, yMax]);
+      chart.clear();
+
+      const xTicks = autoTicks(xMin, xMax, 6);
+      const yTicks = autoTicks(yMin, yMax, 5);
+      chart.drawAxes(t(CONTENT.chart3XAxis), t(CONTENT.chart3YAxis), xTicks, yTicks);
+
+      // Zero line
+      chart.drawHorizontalLine(0, chart.colors.zero, false);
+
+      // Transaction cost band at +/- 0.50
+      const bandSpots = [xMin, xMax];
+      const bandUpper = [0.5, 0.5];
+      const bandLower = [-0.5, -0.5];
+
+      // Draw the band as shaded area
+      chart.drawArea(bandSpots, bandUpper, 0, chart.colors.warning, 0.12);
+      chart.drawArea(bandSpots, bandLower, 0, chart.colors.warning, 0.12);
+
+      // Band boundary lines (dashed)
+      chart.drawHorizontalLine(0.5, chart.colors.warning, true);
+      chart.drawHorizontalLine(-0.5, chart.colors.warning, true);
+
+      // Parity error line (should be flat at 0)
+      chart.drawLine(spots, errors, chart.colors.primary, 2);
+
+      // Annotations
+      chart.drawAnnotation(xMax - 30, 0.6, t(CONTENT.chart3AnnotTxnCost), chart.colors.warning);
+      chart.drawAnnotation(xMin + 2, 0.15, t(CONTENT.chart3AnnotParityError), chart.colors.primary);
+    }
+
+    function updateAll() {
+      const p = getParams();
+      updateReadouts(p);
+      drawChart1(p);
+      drawChart2(p);
+      drawChart3(p);
+    }
+
+    // Initial render
+    updateAll();
+  </script>
+</body>
+</html>

@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Leverage and Liquidation Playground</title>
+  <link rel="stylesheet" href="../../site/style.css">
+</head>
+<body>
+
+  <nav>
+    <a href="../../site/index.html">Home</a>
+    <a href="../drawdown-recovery/index.html">Drawdown & Recovery</a>
+    <a href="../volatility/index.html">Volatility</a>
+    <a href="../order-book/index.html">Order Book</a>
+    <a href="../leverage-liquidation/index.html">Leverage & Liquidation</a>
+    <a href="../yield-curve/index.html">Yield Curve</a>
+    <a href="../bond-duration/index.html">Bond Duration</a>
+    <a href="../options-payoff/index.html">Option Payoff</a>
+    <a href="../put-call-parity/index.html">Put-Call Parity</a>
+    <a href="../dca-vs-lump-sum/index.html">DCA vs Lump Sum</a>
+    <a href="../../docs/methods.html">Methods</a>
+    <a href="../../docs/sources.html">Sources</a>
+  </nav>
+
+  <h1 id="lab-title">Leverage and Liquidation Playground</h1>
+  <p id="lab-intro">Explore how leverage amplifies returns and losses, and how liquidation depends on the price path, not just the endpoint.</p>
+
+  <div class="lab-layout">
+    <div class="lab-controls" id="controls"></div>
+    <div class="lab-visuals" id="visuals">
+      <div class="readout" id="readout"></div>
+      <div class="chart-container">
+        <canvas id="chart-price" style="width:100%;height:300px;"></canvas>
+      </div>
+      <div class="chart-container">
+        <canvas id="chart-equity" style="width:100%;height:300px;"></canvas>
+      </div>
+      <p class="simplification-note" id="simplification-note">
+        This model uses a geometric random walk with normal returns. Real markets exhibit fat tails, volatility clustering, and gaps. This understates extreme move frequency.
+      </p>
+    </div>
+  </div>
+
+  <div id="quiz-container"></div>
+
+  <script type="module">
+    import {
+      positionSize,
+      liquidationPriceChange,
+      liquidationPrice,
+      generatePricePath,
+      equityPath
+    } from "../../shared/math/leverage.js";
+    import { createChart, autoTicks } from "../../shared/charts/chart.js";
+    import { createSliderPanel } from "../../shared/components/slider.js";
+    import { createQuiz } from "../../shared/quiz/quiz.js";
+    import { t, getMode, onModeChange, createModeSelector } from "../../shared/i18n/jargon-toggle.js";
+
+    // --- Content ---
+    const CONTENT = {
+      title: {
+        layperson: "Borrowing to Invest: When You Get Forced Out",
+        tradfi: "Leverage and Liquidation Playground",
+        defi: "Leveraged Perps: When the Protocol Liquidates You"
+      },
+      intro: {
+        layperson: "When you borrow money to invest, your gains and losses are multiplied. If prices move against you far enough, your position is automatically closed and you lose your money. This lab shows how the path prices take matters, not just where they end up.",
+        tradfi: "Explore how leverage amplifies returns and losses, and how liquidation depends on the price path, not just the endpoint.",
+        defi: "Explore how leveraged perpetual positions amplify PnL and how on-chain liquidation engines (Aave, GMX, dYdX) close undercollateralized positions. Liquidation is path-dependent: a wick that touches your liq price gets you rekt even if price recovers."
+      },
+      simplificationNote: {
+        layperson: "This model assumes prices move in small, random steps following a bell curve. Real markets have bigger surprises, clustered swings, and sudden jumps that this model does not capture. Extreme moves happen more often in reality than this simulation suggests.",
+        tradfi: "This model uses a geometric random walk with normal returns. Real markets exhibit fat tails, volatility clustering, and gaps. This understates extreme move frequency.",
+        defi: "This model uses a geometric random walk with normal returns. Crypto markets exhibit fatter tails than tradfi, volatility clustering, and frequent gaps from cascading liquidations. On-chain, oracle latency and MEV can trigger liquidations at different prices than expected."
+      },
+      sliderEquityLabel: {
+        layperson: "Your starting money",
+        tradfi: "Initial equity",
+        defi: "Collateral deposited"
+      },
+      sliderLeverageLabel: {
+        layperson: "Borrowing multiplier (how much you multiply your money)",
+        tradfi: "Leverage ratio",
+        defi: "Leverage multiplier"
+      },
+      sliderMaintenanceLabel: {
+        layperson: "Minimum balance before forced closure (%)",
+        tradfi: "Maintenance margin",
+        defi: "Maintenance margin (min collateral ratio before liquidation)"
+      },
+      sliderVolatilityLabel: {
+        layperson: "How much the price jumps around each year (%)",
+        tradfi: "Volatility (annual)",
+        defi: "Annualized vol"
+      },
+      buttonGenerate: {
+        layperson: "Generate new price path",
+        tradfi: "Generate new path",
+        defi: "Generate new path"
+      },
+      readoutPosition: {
+        layperson: "Total Amount in Play",
+        tradfi: "Position Size",
+        defi: "Notional Position Size"
+      },
+      readoutLiqChange: {
+        layperson: "Price Drop That Forces Closure",
+        tradfi: "Liquidation Price Change",
+        defi: "Distance to Liquidation"
+      },
+      readoutLiqPrice: {
+        layperson: "Price That Forces Closure",
+        tradfi: "Liquidation Price",
+        defi: "Liquidation Price"
+      },
+      chartPriceXAxis: {
+        layperson: "Time step",
+        tradfi: "Time step",
+        defi: "Time step"
+      },
+      chartPriceYAxis: {
+        layperson: "Price",
+        tradfi: "Price",
+        defi: "Mark Price"
+      },
+      chartEquityXAxis: {
+        layperson: "Time step",
+        tradfi: "Time step",
+        defi: "Time step"
+      },
+      chartEquityYAxis: {
+        layperson: "Your Balance ($)",
+        tradfi: "Equity ($)",
+        defi: "Collateral ($)"
+      },
+      annotationLiquidated: {
+        layperson: "Position forced closed",
+        tradfi: "Liquidated",
+        defi: "Rekt (liquidated)"
+      },
+      annotationLiquidatedStep: {
+        layperson: step => "Position forced closed (step " + step + ")",
+        tradfi: step => "Liquidated (step " + step + ")",
+        defi: step => "Liquidated by protocol (step " + step + ")"
+      },
+      quizTitle: {
+        layperson: "Check Your Understanding",
+        tradfi: "Check Your Understanding",
+        defi: "Check Your Understanding"
+      },
+      quiz1Question: {
+        layperson: "You borrow enough to control 20 times your own money in an investment. The price drops 3%. What happens to your money?",
+        tradfi: "You enter a 20x leveraged long position. The underlying drops 3%. What is your return on equity?",
+        defi: "You open a 20x long perp on ETH. The mark price drops 3%. What is your PnL as a percentage of collateral?"
+      },
+      quiz1Misconception: {
+        layperson: "People often underestimate how much borrowing multiplies even small price drops",
+        tradfi: "Leverage amplification is often underestimated for moderate moves",
+        defi: "Leverage amplification is often underestimated for moderate moves on perps"
+      },
+      quiz1Option3: {
+        layperson: "-3% (you lose 3%)",
+        tradfi: "-3%",
+        defi: "-3%"
+      },
+      quiz1Option20: {
+        layperson: "-20% (you lose 20%)",
+        tradfi: "-20%",
+        defi: "-20%"
+      },
+      quiz1Option60: {
+        layperson: "-60% (you lose 60%)",
+        tradfi: "-60%",
+        defi: "-60%"
+      },
+      quiz1Option100: {
+        layperson: "-100% (forced closed, you lose everything)",
+        tradfi: "-100% (liquidated)",
+        defi: "-100% (liquidated, collateral seized)"
+      },
+      quiz1Explanation: {
+        layperson: "Your loss equals your borrowing multiplier times the price drop: 20 times 3% = 60%. A 3% price drop sounds small, but when you have borrowed 20 times your money, that small drop wipes out 60% of what you put in. The multiplier works the same in both directions: gains and losses are both multiplied by 20.",
+        tradfi: "Return on equity = leverage * price change = 20 * (-3%) = -60%. A 3% price move, often considered small, destroys 60% of equity at 20x leverage. The amplification is linear and symmetric.",
+        defi: "PnL on collateral = leverage * mark price change = 20 * (-3%) = -60%. A 3% move on the underlying, common in crypto, destroys 60% of your posted collateral at 20x. On perp protocols like GMX or dYdX, this amplification is linear and symmetric."
+      },
+      quiz1Wrong3: {
+        layperson: "This would be your loss if you had not borrowed at all. But since you borrowed enough to control 20 times your money, your loss is also multiplied by 20.",
+        tradfi: "This would be the return without leverage. With 20x leverage, the return is amplified by the leverage factor.",
+        defi: "This would be the PnL on a 1x spot position. With 20x leverage on a perp, the PnL on collateral is amplified by the leverage factor."
+      },
+      quiz1Wrong20: {
+        layperson: "You might be mixing up the borrowing multiplier (20) with the actual loss. The loss is the multiplier times the price drop: 20 times 3% = 60%.",
+        tradfi: "You may be confusing the leverage ratio with the return. The return equals leverage times the price move: 20 * 3% = 60%.",
+        defi: "You may be confusing the leverage multiplier with the PnL. The collateral loss equals leverage times mark price move: 20 * 3% = 60%."
+      },
+      quiz1Wrong100: {
+        layperson: "Being forced closed depends on the minimum balance requirement. With these settings, you would need roughly a 4.7% price drop to be forced closed, not just 3%. You lose 60% but are not completely wiped out yet.",
+        tradfi: "Liquidation depends on the maintenance margin. At 5% maintenance margin with 20x leverage, liquidation occurs at approximately a 4.7% drop, not 3%.",
+        defi: "Liquidation depends on the maintenance margin set by the protocol. At 5% maintenance margin with 20x leverage, the liquidation engine triggers at approximately a 4.7% drop, not 3%. You lose 60% of collateral but are not fully liquidated yet."
+      },
+      quiz2Question: {
+        layperson: "If you borrow enough to control 50 times your money, and the minimum balance before forced closure is 2%, roughly how far does the price need to drop before you are forced out?",
+        tradfi: "At 50x leverage with 2% maintenance margin, approximately what price drop triggers liquidation?",
+        defi: "You open a 50x long perp with 2% maintenance margin. Approximately what mark price drop triggers liquidation by the protocol?"
+      },
+      quiz2Misconception: {
+        layperson: "With extreme borrowing, you get forced out much sooner than most people expect",
+        tradfi: "High leverage liquidation thresholds are closer to zero than people expect",
+        defi: "High leverage liquidation thresholds are tighter than most degens expect"
+      },
+      quiz2Option2: {
+        layperson: "About 2%",
+        tradfi: "About 2%",
+        defi: "About 2%"
+      },
+      quiz2Option5: {
+        layperson: "About 5%",
+        tradfi: "About 5%",
+        defi: "About 5%"
+      },
+      quiz2Option1: {
+        layperson: "About 1%",
+        tradfi: "About 1%",
+        defi: "About 1%"
+      },
+      quiz2Option10: {
+        layperson: "About 10%",
+        tradfi: "About 10%",
+        defi: "About 10%"
+      },
+      quiz2Explanation: {
+        layperson: "When you borrow enough to control 50 times your money, you only put up 1/50 = 2% of the total value yourself. With a 2% minimum balance requirement, even a tiny price drop of about 2% is enough to force you out. The more you borrow, the less room you have before the system closes your position automatically.",
+        tradfi: "At 50x leverage with 2% maintenance margin, liquidation occurs at approximately a 2% price drop. The formula: (1 - m*L) / (L*(m-1)) gives about -0.02. At extreme leverage, the liquidation threshold compresses to near the maintenance margin itself.",
+        defi: "At 50x leverage with 2% maintenance margin, the protocol liquidates at approximately a 2% mark price drop. Your initial margin is 1/50 = 2% of notional. At extreme leverage on perps, the liquidation threshold compresses to near the maintenance margin itself. On-chain, oracle latency can make this even tighter."
+      },
+      quiz2Wrong5: {
+        layperson: "With 50 times borrowing, a 5% drop would be far more than enough to force you out. You only put up 1/50 = 2% of the total value, so you are forced out well before the price drops 5%.",
+        tradfi: "At 50x leverage, you cannot survive a 5% drop. Your initial margin is only 1/50 = 2% of position value.",
+        defi: "At 50x on a perp, a 5% move against you would exceed your entire collateral. Your initial margin is only 1/50 = 2% of notional. The protocol liquidates well before 5%."
+      },
+      quiz2Wrong1: {
+        layperson: "A 1% drop would only force you out if you had borrowed even more or the minimum balance requirement were lower. With 50 times borrowing and a 2% minimum balance, the threshold is closer to a 2% drop.",
+        tradfi: "This would be the case for even higher leverage or lower maintenance margin. At 50x with 2% maintenance, the threshold is closer to 2%.",
+        defi: "This would apply at even higher leverage or a lower maintenance margin. At 50x with 2% maintenance on a perp protocol, the liquidation threshold is closer to 2%."
+      },
+      quiz2Wrong10: {
+        layperson: "This is far too optimistic. When you borrow 50 times your money, you only put up 2% of the total. A 10% drop would obliterate your position many times over. You are forced out long before that.",
+        tradfi: "This dramatically overestimates the buffer. At 50x leverage, your initial margin is only 2% of the position.",
+        defi: "This dramatically overestimates the buffer. At 50x on a perp, your collateral is only 2% of notional. A 10% move would mean 500% loss on collateral. The liquidation engine fires long before that."
+      },
+      quiz3Question: {
+        layperson: "Imagine two scenarios where the price ends up in the same place after 30 days. In Scenario A, the price drops 10% on day 5 then climbs back. In Scenario B, the price rises steadily. You have borrowed 10 times your money with a 5% minimum balance. Which statement is true?",
+        tradfi: "Two price paths both end at the same price after 30 days. Path A drops 10% on day 5 then recovers. Path B rises steadily. With 10x leverage and 5% maintenance margin, which statement is true?",
+        defi: "Two mark price paths both end at the same price after 30 days. Path A wicks down 10% on day 5 then recovers. Path B trends up steadily. You hold a 10x long perp with 5% maintenance margin. Which statement is true?"
+      },
+      quiz3Misconception: {
+        layperson: "Getting forced out depends on the journey the price takes, not just where it ends up",
+        tradfi: "Liquidation is path-dependent, not just endpoint-dependent",
+        defi: "Liquidation is path-dependent: a single wick can get you rekt even if price recovers"
+      },
+      quiz3OptionSame: {
+        layperson: "Both scenarios end with the same balance",
+        tradfi: "Both paths produce the same final equity",
+        defi: "Both paths produce the same final collateral value"
+      },
+      quiz3OptionPathDep: {
+        layperson: "Scenario A may be forced closed during the dip, even though the price recovers later",
+        tradfi: "Path A may be liquidated even though the price recovers",
+        defi: "Path A may be liquidated by the protocol during the wick, even though price recovers"
+      },
+      quiz3OptionBRisky: {
+        layperson: "Scenario B is riskier because it went up more",
+        tradfi: "Path B is riskier because it had more upside",
+        defi: "Path B is riskier because it had more upside exposure"
+      },
+      quiz3OptionNoEffect: {
+        layperson: "Borrowing does not change whether the path matters",
+        tradfi: "Leverage does not affect path dependency",
+        defi: "Leverage on perps does not affect path dependency"
+      },
+      quiz3Explanation: {
+        layperson: "Getting forced out depends on what happens along the way, not just the final price. If the price drops 10% on day 5, your 10x borrowing multiplier turns that into a 100% loss of your money, and the system closes your position immediately. After that, even though the price recovers, it does not matter because your position is already gone. You were forced out during the dip and cannot benefit from the recovery.",
+        tradfi: "Liquidation is path-dependent. If the price drops 10% on day 5, at 10x leverage the equity loss is 100%, triggering liquidation. The position is closed. The subsequent recovery does not matter because the position no longer exists. The final price is irrelevant once liquidation has occurred.",
+        defi: "Liquidation is path-dependent. If the mark price wicks down 10% on day 5, at 10x leverage the collateral loss is 100%, triggering the protocol liquidation engine. Your position is closed and collateral seized. The subsequent recovery is irrelevant because your position no longer exists. This is why stop-losses and active collateral management matter on perp protocols."
+      },
+      quiz3WrongSame: {
+        layperson: "This would be true only if there were no forced-closure mechanism. But when you borrow to invest, the system can close your position during a dip, so the path the price takes matters, not just where it ends.",
+        tradfi: "This would only be true without a liquidation mechanism. With leverage, the path matters because liquidation can terminate the position before recovery.",
+        defi: "This would only be true without a liquidation engine. On perp protocols, the liquidation mechanism can close your position during a wick before any recovery occurs."
+      },
+      quiz3WrongBRisky: {
+        layperson: "A steady rise is not riskier. The danger comes from sudden drops that trigger forced closure. Scenario B avoids this danger entirely because the price never dips.",
+        tradfi: "Steady upward moves are not 'riskier' in a leveraged context. Risk comes from adverse moves that trigger liquidation.",
+        defi: "Steady upward price action is not riskier on a long perp. Risk comes from adverse wicks that trigger the liquidation engine. Path B avoids this entirely."
+      },
+      quiz3WrongNoEffect: {
+        layperson: "Borrowing is exactly what makes the path matter. Without borrowing, you can wait for a recovery. With borrowing, if prices drop far enough at any point during the journey, the system forces you out and the recovery never helps you.",
+        tradfi: "Leverage directly creates path dependency through the liquidation mechanism. Without leverage, the endpoint determines the return. With leverage, any intermediate breach of the maintenance margin terminates the position.",
+        defi: "Leverage directly creates path dependency through the on-chain liquidation mechanism. Without leverage, you hold spot and can wait for recovery. With a leveraged perp, any intermediate breach of the maintenance margin triggers the protocol to liquidate your position. The recovery never helps you."
+      }
+    };
+
+    // --- Constants ---
+    const ENTRY_PRICE = 100;
+    const STEPS = 60;
+
+    // --- Toggle button ---
+    document.querySelector('nav').appendChild(createModeSelector());
+
+    // --- Controls ---
+    const sliderPanel = createSliderPanel("Parameters", [
+      {
+        id: "equity",
+        label: t(CONTENT.sliderEquityLabel),
+        min: 100,
+        max: 100000,
+        step: 100,
+        value: 10000,
+        unit: "",
+        format: v => "$" + v.toLocaleString()
+      },
+      {
+        id: "leverage",
+        label: t(CONTENT.sliderLeverageLabel),
+        min: 1,
+        max: 100,
+        step: 1,
+        value: 10,
+        unit: "x"
+      },
+      {
+        id: "maintenance",
+        label: t(CONTENT.sliderMaintenanceLabel),
+        min: 1,
+        max: 50,
+        step: 1,
+        value: 5,
+        unit: "",
+        format: v => v + "%"
+      },
+      {
+        id: "volatility",
+        label: t(CONTENT.sliderVolatilityLabel),
+        min: 5,
+        max: 150,
+        step: 1,
+        value: 30,
+        unit: "",
+        format: v => v + "%"
+      }
+    ], () => runSimulation());
+
+    const controlsEl = document.getElementById("controls");
+    controlsEl.appendChild(sliderPanel.element);
+
+    const generateBtn = document.createElement("button");
+    generateBtn.className = "action-btn";
+    generateBtn.textContent = t(CONTENT.buttonGenerate);
+    generateBtn.addEventListener("click", () => runSimulation());
+    controlsEl.appendChild(generateBtn);
+
+    // --- Readout ---
+    const readoutEl = document.getElementById("readout");
+
+    function createReadoutItem(label, id) {
+      const item = document.createElement("div");
+      item.className = "readout-item";
+      item.innerHTML = `<div class="readout-label">${label}</div><div class="readout-value" id="${id}">--</div>`;
+      return item;
+    }
+
+    function buildReadouts() {
+      readoutEl.innerHTML = "";
+      readoutEl.appendChild(createReadoutItem(t(CONTENT.readoutPosition), "ro-position"));
+      readoutEl.appendChild(createReadoutItem(t(CONTENT.readoutLiqChange), "ro-liq-change"));
+      readoutEl.appendChild(createReadoutItem(t(CONTENT.readoutLiqPrice), "ro-liq-price"));
+    }
+
+    buildReadouts();
+
+    function updateReadouts(equity, leverage, maintenance) {
+      const pos = positionSize(equity, leverage);
+      const liqChange = liquidationPriceChange(leverage, maintenance);
+      const liqPx = liquidationPrice(ENTRY_PRICE, leverage, maintenance);
+
+      const roPosition = document.getElementById("ro-position");
+      roPosition.textContent = "$" + pos.toLocaleString();
+
+      const roLiqChange = document.getElementById("ro-liq-change");
+      roLiqChange.textContent = (liqChange * 100).toFixed(2) + "%";
+      roLiqChange.className = "readout-value danger";
+
+      const roLiqPrice = document.getElementById("ro-liq-price");
+      roLiqPrice.textContent = "$" + liqPx.toFixed(2);
+      roLiqPrice.className = "readout-value danger";
+    }
+
+    // --- Simulation ---
+    function runSimulation() {
+      const vals = sliderPanel.getValues();
+      const equity = vals.equity;
+      const leverage = vals.leverage;
+      const maintenance = vals.maintenance / 100;
+      const volatility = vals.volatility / 100;
+
+      updateReadouts(equity, leverage, maintenance);
+
+      const prices = generatePricePath(ENTRY_PRICE, STEPS, volatility, 0, 1 / 252);
+      const result = equityPath(prices, equity, leverage, maintenance);
+
+      const liqPx = liquidationPrice(ENTRY_PRICE, leverage, maintenance);
+      const steps = Array.from({ length: prices.length }, (_, i) => i);
+
+      drawPriceChart(steps, prices, liqPx, result.liquidatedAt);
+      drawEquityChart(steps, result.equities, equity, result.liquidatedAt);
+    }
+
+    // --- Price chart ---
+    function drawPriceChart(steps, prices, liqPx, liquidatedAt) {
+      const canvas = document.getElementById("chart-price");
+      const chart = createChart(canvas);
+
+      const xMin = 0;
+      const xMax = steps[steps.length - 1];
+      const allYVals = [...prices, liqPx];
+      const yMin = Math.min(...allYVals) * 0.95;
+      const yMax = Math.max(...allYVals) * 1.05;
+
+      chart.setRange([xMin, xMax], [yMin, yMax]);
+      chart.clear();
+      chart.drawAxes(
+        t(CONTENT.chartPriceXAxis),
+        t(CONTENT.chartPriceYAxis),
+        autoTicks(xMin, xMax, 6),
+        autoTicks(yMin, yMax, 5)
+      );
+
+      // Liquidation price threshold
+      chart.drawHorizontalLine(liqPx, chart.colors.danger, true);
+
+      // Price path
+      chart.drawLine(steps, prices, chart.colors.primary);
+
+      // Liquidation marker
+      if (liquidatedAt !== null) {
+        chart.drawMarker(liquidatedAt, prices[liquidatedAt], chart.colors.danger, 5);
+        const annotationFn = CONTENT.annotationLiquidatedStep[getMode()];
+        chart.drawAnnotation(
+          liquidatedAt,
+          prices[liquidatedAt],
+          annotationFn(liquidatedAt),
+          chart.colors.danger
+        );
+      }
+    }
+
+    // --- Equity chart ---
+    function drawEquityChart(steps, equities, initialEquity, liquidatedAt) {
+      const canvas = document.getElementById("chart-equity");
+      const chart = createChart(canvas);
+
+      const xMin = 0;
+      const xMax = steps[steps.length - 1];
+      const eqMin = Math.min(...equities, 0);
+      const eqMax = Math.max(...equities, initialEquity) * 1.1;
+      const yMin = eqMin < 0 ? eqMin * 1.1 : -initialEquity * 0.1;
+      const yMax = eqMax;
+
+      chart.setRange([xMin, xMax], [yMin, yMax]);
+      chart.clear();
+      chart.drawAxes(
+        t(CONTENT.chartEquityXAxis),
+        t(CONTENT.chartEquityYAxis),
+        autoTicks(xMin, xMax, 6),
+        autoTicks(yMin, yMax, 5)
+      );
+
+      // Zero line
+      chart.drawHorizontalLine(0, chart.colors.zero, true);
+
+      // Initial equity reference
+      chart.drawHorizontalLine(initialEquity, chart.colors.tertiary, true);
+
+      // Equity path
+      chart.drawLine(steps, equities, chart.colors.primary);
+
+      // Liquidation marker
+      if (liquidatedAt !== null) {
+        chart.drawMarker(liquidatedAt, equities[liquidatedAt], chart.colors.danger, 5);
+        chart.drawAnnotation(
+          liquidatedAt,
+          equities[liquidatedAt],
+          t(CONTENT.annotationLiquidated),
+          chart.colors.danger
+        );
+      }
+    }
+
+    // --- Quiz ---
+    const quizEl = createQuiz(t(CONTENT.quizTitle), [
+      {
+        id: "lev-amplification",
+        question: t(CONTENT.quiz1Question),
+        misconception: t(CONTENT.quiz1Misconception),
+        options: [
+          { label: t(CONTENT.quiz1Option3), value: "3" },
+          { label: t(CONTENT.quiz1Option20), value: "20" },
+          { label: t(CONTENT.quiz1Option60), value: "60" },
+          { label: t(CONTENT.quiz1Option100), value: "100" }
+        ],
+        correctValue: "60",
+        explanation: t(CONTENT.quiz1Explanation),
+        wrongExplanations: {
+          "3": t(CONTENT.quiz1Wrong3),
+          "20": t(CONTENT.quiz1Wrong20),
+          "100": t(CONTENT.quiz1Wrong100)
+        }
+      },
+      {
+        id: "lev-liquidation",
+        question: t(CONTENT.quiz2Question),
+        misconception: t(CONTENT.quiz2Misconception),
+        options: [
+          { label: t(CONTENT.quiz2Option2), value: "2pct" },
+          { label: t(CONTENT.quiz2Option5), value: "5pct" },
+          { label: t(CONTENT.quiz2Option1), value: "1pct" },
+          { label: t(CONTENT.quiz2Option10), value: "10pct" }
+        ],
+        correctValue: "2pct",
+        explanation: t(CONTENT.quiz2Explanation),
+        wrongExplanations: {
+          "5pct": t(CONTENT.quiz2Wrong5),
+          "1pct": t(CONTENT.quiz2Wrong1),
+          "10pct": t(CONTENT.quiz2Wrong10)
+        }
+      },
+      {
+        id: "lev-path-dep",
+        question: t(CONTENT.quiz3Question),
+        misconception: t(CONTENT.quiz3Misconception),
+        options: [
+          { label: t(CONTENT.quiz3OptionSame), value: "same" },
+          { label: t(CONTENT.quiz3OptionPathDep), value: "path-dep" },
+          { label: t(CONTENT.quiz3OptionBRisky), value: "b-risky" },
+          { label: t(CONTENT.quiz3OptionNoEffect), value: "no-effect" }
+        ],
+        correctValue: "path-dep",
+        explanation: t(CONTENT.quiz3Explanation),
+        wrongExplanations: {
+          "same": t(CONTENT.quiz3WrongSame),
+          "b-risky": t(CONTENT.quiz3WrongBRisky),
+          "no-effect": t(CONTENT.quiz3WrongNoEffect)
+        }
+      }
+    ]);
+
+    document.getElementById("quiz-container").appendChild(quizEl);
+
+    // --- Mode change handler ---
+    onModeChange(() => {
+      // Update title and intro
+      document.getElementById("lab-title").textContent = t(CONTENT.title);
+      document.getElementById("lab-intro").textContent = t(CONTENT.intro);
+
+      // Update simplification note
+      document.getElementById("simplification-note").textContent = t(CONTENT.simplificationNote);
+
+      // Update button text
+      generateBtn.textContent = t(CONTENT.buttonGenerate);
+
+      // Update slider labels
+      const sliderLabels = sliderPanel.element.querySelectorAll(".slider-label");
+      const labelKeys = [
+        CONTENT.sliderEquityLabel,
+        CONTENT.sliderLeverageLabel,
+        CONTENT.sliderMaintenanceLabel,
+        CONTENT.sliderVolatilityLabel
+      ];
+      sliderLabels.forEach((el, i) => {
+        if (labelKeys[i]) el.textContent = t(labelKeys[i]);
+      });
+
+      // Rebuild readouts with new labels
+      buildReadouts();
+
+      // Redraw charts with new axis labels and annotations, and refresh readout values
+      runSimulation();
+
+      // Rebuild quiz with new text
+      const quizContainer = document.getElementById("quiz-container");
+      quizContainer.innerHTML = "";
+      const newQuizEl = createQuiz(t(CONTENT.quizTitle), [
+        {
+          id: "lev-amplification",
+          question: t(CONTENT.quiz1Question),
+          misconception: t(CONTENT.quiz1Misconception),
+          options: [
+            { label: t(CONTENT.quiz1Option3), value: "3" },
+            { label: t(CONTENT.quiz1Option20), value: "20" },
+            { label: t(CONTENT.quiz1Option60), value: "60" },
+            { label: t(CONTENT.quiz1Option100), value: "100" }
+          ],
+          correctValue: "60",
+          explanation: t(CONTENT.quiz1Explanation),
+          wrongExplanations: {
+            "3": t(CONTENT.quiz1Wrong3),
+            "20": t(CONTENT.quiz1Wrong20),
+            "100": t(CONTENT.quiz1Wrong100)
+          }
+        },
+        {
+          id: "lev-liquidation",
+          question: t(CONTENT.quiz2Question),
+          misconception: t(CONTENT.quiz2Misconception),
+          options: [
+            { label: t(CONTENT.quiz2Option2), value: "2pct" },
+            { label: t(CONTENT.quiz2Option5), value: "5pct" },
+            { label: t(CONTENT.quiz2Option1), value: "1pct" },
+            { label: t(CONTENT.quiz2Option10), value: "10pct" }
+          ],
+          correctValue: "2pct",
+          explanation: t(CONTENT.quiz2Explanation),
+          wrongExplanations: {
+            "5pct": t(CONTENT.quiz2Wrong5),
+            "1pct": t(CONTENT.quiz2Wrong1),
+            "10pct": t(CONTENT.quiz2Wrong10)
+          }
+        },
+        {
+          id: "lev-path-dep",
+          question: t(CONTENT.quiz3Question),
+          misconception: t(CONTENT.quiz3Misconception),
+          options: [
+            { label: t(CONTENT.quiz3OptionSame), value: "same" },
+            { label: t(CONTENT.quiz3OptionPathDep), value: "path-dep" },
+            { label: t(CONTENT.quiz3OptionBRisky), value: "b-risky" },
+            { label: t(CONTENT.quiz3OptionNoEffect), value: "no-effect" }
+          ],
+          correctValue: "path-dep",
+          explanation: t(CONTENT.quiz3Explanation),
+          wrongExplanations: {
+            "same": t(CONTENT.quiz3WrongSame),
+            "b-risky": t(CONTENT.quiz3WrongBRisky),
+            "no-effect": t(CONTENT.quiz3WrongNoEffect)
+          }
+        }
+      ]);
+      quizContainer.appendChild(newQuizEl);
+    });
+
+    // --- Init ---
+    document.getElementById("lab-title").textContent = t(CONTENT.title);
+    document.getElementById("lab-intro").textContent = t(CONTENT.intro);
+    document.getElementById("simplification-note").textContent = t(CONTENT.simplificationNote);
+    runSimulation();
+  </script>
+
+</body>
+</html>
