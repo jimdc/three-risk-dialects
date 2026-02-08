@@ -95,6 +95,21 @@ export function createSlider(opts) {
     input.value = v;
     updateDisplay(v);
   };
+  container.setRange = (newMin, newMax) => {
+    input.min = newMin;
+    input.max = newMax;
+    // Clamp current value if out of new range
+    const current = parseFloat(input.value);
+    if (current < newMin) {
+      input.value = newMin;
+      updateDisplay(newMin);
+    } else if (current > newMax) {
+      input.value = newMax;
+      updateDisplay(newMax);
+    } else {
+      updateDisplay(current);
+    }
+  };
 
   return container;
 }

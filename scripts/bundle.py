@@ -20,9 +20,13 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 
 SHARED_MODULES = {
-    # jargon-toggle must come first — quiz.js and slider.js depend on t() and onModeChange()
-    "../../shared/i18n/jargon-toggle.js": os.path.join(PROJECT_ROOT, "shared/i18n/jargon-toggle.js"),
-    "../shared/i18n/jargon-toggle.js": os.path.join(PROJECT_ROOT, "shared/i18n/jargon-toggle.js"),
+    # jargon-toggle imports resolve to lens-toggle.js (the actual implementation).
+    # jargon-toggle.js is a pure re-export wrapper that becomes empty after stripping.
+    # By mapping the import path directly to lens-toggle.js, we skip the empty wrapper.
+    "../../shared/i18n/jargon-toggle.js": os.path.join(PROJECT_ROOT, "shared/i18n/lens-toggle.js"),
+    "../shared/i18n/jargon-toggle.js": os.path.join(PROJECT_ROOT, "shared/i18n/lens-toggle.js"),
+    "../../shared/i18n/lens-toggle.js": os.path.join(PROJECT_ROOT, "shared/i18n/lens-toggle.js"),
+    "../shared/i18n/lens-toggle.js": os.path.join(PROJECT_ROOT, "shared/i18n/lens-toggle.js"),
     "../../shared/math/leverage.js": os.path.join(PROJECT_ROOT, "shared/math/leverage.js"),
     "../../shared/math/options.js": os.path.join(PROJECT_ROOT, "shared/math/options.js"),
     "../../shared/math/drawdown.js": os.path.join(PROJECT_ROOT, "shared/math/drawdown.js"),
@@ -42,9 +46,23 @@ def read_file(path):
 
 def strip_module_syntax(js_content):
     """Remove ES module syntax (import/export) from JS content."""
-    # Remove import statements
+    # Remove import statements: import { ... } from "...";
     js_content = re.sub(
         r"^\s*import\s*\{[^}]*\}\s*from\s*\"[^\"]*\";\s*$",
+        "",
+        js_content,
+        flags=re.MULTILINE,
+    )
+    # Remove re-export statements: export { ... } from "...";
+    js_content = re.sub(
+        r"^\s*export\s*\{[^}]*\}\s*from\s*\"[^\"]*\";\s*$",
+        "",
+        js_content,
+        flags=re.MULTILINE,
+    )
+    # Remove standalone export blocks: export { ... };
+    js_content = re.sub(
+        r"^\s*export\s*\{[^}]*\};\s*$",
         "",
         js_content,
         flags=re.MULTILINE,

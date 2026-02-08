@@ -44,7 +44,7 @@
     import { createChart, autoTicks } from "../../shared/charts/chart.js";
     import { createSliderPanel } from "../../shared/components/slider.js";
     import { createQuiz } from "../../shared/quiz/quiz.js";
-    import { t, onModeChange, createModeSelector } from "../../shared/i18n/jargon-toggle.js";
+    import { t, getMode, onModeChange, onDimensionChange, createModeSelector, createLensPanel } from "../../shared/i18n/jargon-toggle.js";
 
     // --- Content ---
 
@@ -376,9 +376,37 @@
       }
     };
 
+    // --- Analogy content ---
+
+    const CONTENT_ANALOGY = {
+      title: {
+        physics: "Conservation Laws and Arbitrage-Free Pricing",
+        biology: "Stoichiometric Balance in Chemical Reactions"
+      },
+      intro: {
+        physics: "Put-call parity is a conservation law. In physics, energy cannot be created or destroyed \u2014 it transforms between forms. In options, a call minus a put equals the forward minus the present value of the strike: C - P = S - K\u00b7e^(-rT). If this equation is violated, 'energy' has been created from nothing \u2014 an arbitrage opportunity. Just as perpetual motion machines are impossible because they violate conservation of energy, persistent put-call parity violations are impossible because arbitrageurs enforce the law.",
+        biology: "Put-call parity is stoichiometric balance. In biochemistry, a reaction must balance: reactants in = products out. Similarly, a synthetic forward (long call + short put) must equal the actual forward position minus the present value of the strike. If the equation is unbalanced, it's like a reaction that produces matter from nothing \u2014 thermodynamically impossible. Arbitrageurs are the catalysts that restore balance, just as Le Chatelier's principle drives reactions toward equilibrium."
+      }
+    };
+
+    // --- tResolved helper ---
+
+    function tResolved(field) {
+      const a = getMode('analogy');
+      if (a !== 'finance' && CONTENT_ANALOGY[field] && CONTENT_ANALOGY[field][a]) {
+        return CONTENT_ANALOGY[field][a];
+      }
+      return t(CONTENT[field]);
+    }
+
     // --- Toggle button ---
 
     document.querySelector('nav').appendChild(createModeSelector());
+
+    // --- Lens panel ---
+
+    const lensPanel = createLensPanel(['analogy']);
+    document.querySelector('nav').after(lensPanel);
 
     // --- Controls ---
 
@@ -547,10 +575,10 @@
 
     // --- Mode change handler ---
 
-    onModeChange(() => {
-      // Update page title and intro
-      document.getElementById("page-title").textContent = t(CONTENT.title);
-      document.getElementById("page-intro").innerHTML = t(CONTENT.intro);
+    function refreshAllText() {
+      // Update page title and intro (analogy-variant)
+      document.getElementById("page-title").textContent = tResolved('title');
+      document.getElementById("page-intro").innerHTML = tResolved('intro');
 
       // Update simplification note
       document.getElementById("simplification-note").textContent = t(CONTENT.simplificationNote);
@@ -568,6 +596,16 @@
 
       // Re-render charts to update canvas text
       updateAll();
+    }
+
+    onModeChange(() => {
+      refreshAllText();
+    });
+
+    // --- Dimension change handlers ---
+
+    onDimensionChange('analogy', () => {
+      refreshAllText();
     });
 
     // --- Rendering ---
@@ -820,7 +858,9 @@
     }
 
     // Initial render
-    updateAll();
+    refreshAllText();
+    const initAnalogy = getMode('analogy');
+    if (initAnalogy !== 'finance') document.body.className = 'analogy-' + initAnalogy;
   </script>
 </body>
 </html>

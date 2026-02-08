@@ -428,6 +428,71 @@ nav a {
   color: #fff;
 }
 
+/* Lens panel (collapsible multi-dimension toggle panel) */
+
+.lens-panel {
+  padding: 0.25rem 0 0.5rem;
+}
+
+.lens-toggle-trigger {
+  font-size: 0.75rem;
+  color: var(--color-text-light);
+  cursor: pointer;
+  border: none;
+  background: none;
+  padding: 0.2rem 0;
+  font-family: var(--font-sans);
+}
+
+.lens-toggle-trigger:hover {
+  color: var(--color-text);
+}
+
+.lens-panel-content {
+  padding-top: 0.5rem;
+}
+
+.lens-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.4rem;
+}
+
+.lens-row:last-child {
+  margin-bottom: 0;
+}
+
+.lens-label {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-text-light);
+  min-width: 100px;
+}
+
+/* Analogy lens accent color tints */
+
+body.analogy-physics {
+  --color-primary: #7c3aed;
+}
+
+body.analogy-biology {
+  --color-primary: #059669;
+}
+
+@media (max-width: 700px) {
+  .lens-row {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.3rem;
+  }
+
+  .lens-label {
+    min-width: auto;
+  }
+}
+
 /* Notes / simplifications */
 
 .simplification-note {
@@ -861,32 +926,65 @@ nav a {
 
   <script>
 // === Shared modules (inlined at build time) ===
-// --- jargon-toggle.js ---
+// --- lens-toggle.js ---
 /**
- * Terminology mode selector.
+ * Multi-dimension toggle system.
  *
- * Manages a persistent 3-way choice between:
- * - "layperson" (plain English for beginners)
- * - "tradfi" (traditional finance terminology)
- * - "defi" (crypto-native terminology and framing)
+ * Manages N independent toggle dimensions, each with:
+ * - Persistent localStorage state
+ * - Per-dimension change listeners
+ * - Segmented-control UI
  *
- * All text-rendering code uses t() to pick the right version.
- * Components register listeners via onModeChange() to re-render
- * when the user switches modes.
+ * Dimensions:
+ *   lang     — Beginner / TradFi / DeFi (terminology)
+ *   horizon  — Day Trader / Annual / Generational (time scale)
+ *   regime   — Pre-2008 / Post-GFC / Post-COVID (historical era)
+ *   analogy  — Finance / Physics / Biology (conceptual lens)
  *
- * Default mode is "layperson" -- new users see plain English first,
- * then switch to technical terms after building intuition.
- *
- * Text fields accept:
- * - Plain strings (returned as-is)
- * - {layperson, tradfi, defi} objects (new 3-key format)
- * - {jargon, plain} objects (legacy 2-key format, backward compatible)
+ * Backward compatible: t(pair) defaults to the "lang" dimension,
+ * so existing labs that only use the language toggle need no changes.
  */
 
-const STORAGE_KEY = "mechanism-labs-jargon-mode";
-const VALID_MODES = ["layperson", "tradfi", "defi"];
-const MIGRATION = { plain: "layperson", jargon: "tradfi" };
-const FALLBACK_KEYS = { layperson: "plain", tradfi: "jargon", defi: "jargon" };
+const DIMENSIONS = {
+  lang: {
+    storageKey: "mechanism-labs-jargon-mode",
+    values: ["layperson", "tradfi", "defi"],
+    default: "layperson",
+    labels: { layperson: "Beginner", tradfi: "TradFi", defi: "DeFi" },
+    groupLabel: "Terminology",
+    migration: { plain: "layperson", jargon: "tradfi" },
+    fallbackKeys: { layperson: "plain", tradfi: "jargon", defi: "jargon" }
+  },
+  horizon: {
+    storageKey: "mechanism-labs-time-horizon",
+    values: ["dayTrader", "annual", "generational"],
+    default: "annual",
+    labels: { dayTrader: "Day Trader", annual: "Annual", generational: "Generational" },
+    groupLabel: "Time Horizon",
+    migration: {},
+    fallbackKeys: {}
+  },
+  regime: {
+    storageKey: "mechanism-labs-regime",
+    values: ["pre2008", "postGFC", "postCOVID"],
+    default: "postGFC",
+    labels: { pre2008: "Pre-2008", postGFC: "Post-GFC", postCOVID: "Post-COVID" },
+    groupLabel: "Historical Regime",
+    migration: {},
+    fallbackKeys: {}
+  },
+  analogy: {
+    storageKey: "mechanism-labs-analogy",
+    values: ["finance", "physics", "biology"],
+    default: "finance",
+    labels: { finance: "Finance", physics: "Physics", biology: "Biology" },
+    groupLabel: "Analogy Lens",
+    migration: {},
+    fallbackKeys: {}
+  }
+};
+
+// --- Storage ---
 
 let storageAvailable = true;
 try {
@@ -896,94 +994,131 @@ try {
   storageAvailable = false;
 }
 
-// Read stored mode, migrate old values, validate
-let raw = storageAvailable ? localStorage.getItem(STORAGE_KEY) : null;
-if (raw && MIGRATION[raw]) raw = MIGRATION[raw];
-if (!VALID_MODES.includes(raw)) raw = "layperson";
-let currentMode = raw;
+// --- State ---
 
-// Persist migrated value
-if (storageAvailable) {
-  localStorage.setItem(STORAGE_KEY, currentMode);
-}
+const state = {};       // { dimId: currentValue }
+const listeners = {};   // { dimId: [fn, ...] }
+const anyListeners = [];
 
-const listeners = [];
+for (const [id, dim] of Object.entries(DIMENSIONS)) {
+  listeners[id] = [];
 
-function getMode() {
-  return currentMode;
-}
+  let raw = storageAvailable ? localStorage.getItem(dim.storageKey) : null;
+  if (raw && dim.migration[raw]) raw = dim.migration[raw];
+  if (!dim.values.includes(raw)) raw = dim.default;
+  state[id] = raw;
 
-function setMode(mode) {
-  if (!VALID_MODES.includes(mode)) return;
-  currentMode = mode;
   if (storageAvailable) {
-    localStorage.setItem(STORAGE_KEY, mode);
+    localStorage.setItem(dim.storageKey, raw);
   }
-  for (const fn of listeners) fn(mode);
 }
 
-function onModeChange(fn) {
-  listeners.push(fn);
+// --- Core API ---
+
+/**
+ * Get the current value for a dimension.
+ * @param {string} dimId - Dimension ID (default: "lang")
+ * @returns {string}
+ */
+function getMode(dimId = "lang") {
+  return state[dimId];
 }
 
 /**
- * Pick the right text for the current mode.
+ * Set the value for a dimension. Fires per-dimension and any-change listeners.
+ * @param {string} dimId - Dimension ID
+ * @param {string} value - New value
+ */
+function setMode(dimId, value) {
+  const dim = DIMENSIONS[dimId];
+  if (!dim || !dim.values.includes(value)) return;
+  state[dimId] = value;
+  if (storageAvailable) {
+    localStorage.setItem(dim.storageKey, value);
+  }
+  for (const fn of listeners[dimId]) fn(value);
+  for (const fn of anyListeners) fn(dimId, value);
+}
+
+/**
+ * Register a listener for a specific dimension change.
+ * @param {string} dimId - Dimension ID
+ * @param {function} fn - Callback(newValue)
+ */
+function onDimensionChange(dimId, fn) {
+  if (listeners[dimId]) listeners[dimId].push(fn);
+}
+
+/**
+ * Register a listener that fires when ANY dimension changes.
+ * @param {function} fn - Callback(dimId, newValue)
+ */
+function onAnyChange(fn) {
+  anyListeners.push(fn);
+}
+
+/**
+ * Pick the right text for a dimension's current mode.
  *
  * Accepts either:
  * - A plain string (returned as-is)
- * - An object with mode keys: {layperson, tradfi, defi}
- * - Legacy format: {jargon, plain} (auto-mapped)
+ * - An object with mode keys (e.g., {layperson, tradfi, defi})
+ * - Legacy format {jargon, plain} (auto-mapped for "lang" dimension)
  *
- * @param {string|object} pair
+ * @param {string|object} pair - Text object or plain string
+ * @param {string} dimId - Dimension to resolve against (default: "lang")
  * @returns {string}
  */
-function t(pair) {
+function t(pair, dimId = "lang") {
   if (typeof pair === "string") return pair;
   if (pair && typeof pair === "object") {
-    // Direct match for current mode
-    if (pair[currentMode] !== undefined) return pair[currentMode];
-    // Backward compat: map new mode names to old keys
-    const fallbackKey = FALLBACK_KEYS[currentMode];
-    if (fallbackKey && pair[fallbackKey] !== undefined) return pair[fallbackKey];
-    // Last resort
-    return pair.jargon || pair.tradfi || "";
+    const current = state[dimId];
+    if (pair[current] !== undefined) return pair[current];
+    // Backward compat fallback (mainly for "lang" dimension)
+    const dim = DIMENSIONS[dimId];
+    if (dim && dim.fallbackKeys[current] !== undefined) {
+      const fallbackKey = dim.fallbackKeys[current];
+      if (pair[fallbackKey] !== undefined) return pair[fallbackKey];
+    }
+    // Last resort for lang dimension
+    if (dimId === "lang") return pair.jargon || pair.tradfi || "";
+    return "";
   }
   return "";
 }
 
+// --- UI ---
+
 /**
- * Create the mode selector element for insertion into nav.
- * Returns a segmented control with 3 radio-style buttons.
+ * Create a segmented control for one dimension.
+ * @param {string} dimId - Dimension ID
  * @returns {HTMLFieldSetElement}
  */
-function createModeSelector() {
+function createDimensionSelector(dimId) {
+  const dim = DIMENSIONS[dimId];
+  if (!dim) return document.createElement("fieldset");
+
   const container = document.createElement("fieldset");
   container.className = "mode-selector";
   container.setAttribute("role", "radiogroup");
-  container.setAttribute("aria-label", "Terminology mode");
-
-  const modes = [
-    { value: "layperson", label: "Beginner" },
-    { value: "tradfi", label: "TradFi" },
-    { value: "defi", label: "DeFi" }
-  ];
+  container.setAttribute("aria-label", dim.groupLabel);
 
   const buttons = [];
-  for (const m of modes) {
+  for (const val of dim.values) {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "mode-option" + (currentMode === m.value ? " active" : "");
-    btn.textContent = m.label;
+    btn.className = "mode-option" + (state[dimId] === val ? " active" : "");
+    btn.textContent = dim.labels[val];
     btn.setAttribute("role", "radio");
-    btn.setAttribute("aria-checked", currentMode === m.value ? "true" : "false");
-    btn.addEventListener("click", () => setMode(m.value));
+    btn.setAttribute("aria-checked", state[dimId] === val ? "true" : "false");
+    btn.addEventListener("click", () => setMode(dimId, val));
     buttons.push(btn);
     container.appendChild(btn);
   }
 
-  onModeChange((mode) => {
+  onDimensionChange(dimId, (mode) => {
     buttons.forEach((btn, i) => {
-      const isActive = modes[i].value === mode;
+      const isActive = dim.values[i] === mode;
       btn.classList.toggle("active", isActive);
       btn.setAttribute("aria-checked", isActive ? "true" : "false");
     });
@@ -992,7 +1127,70 @@ function createModeSelector() {
   return container;
 }
 
-// Backward-compatible alias
+/**
+ * Create a collapsible lens panel with multiple dimension selectors.
+ * Inserts itself after the nav element.
+ *
+ * @param {string[]} dimIds - Dimension IDs to include (e.g., ["horizon", "regime", "analogy"])
+ * @returns {HTMLElement}
+ */
+function createLensPanel(dimIds) {
+  const panel = document.createElement("div");
+  panel.className = "lens-panel";
+
+  const trigger = document.createElement("button");
+  trigger.type = "button";
+  trigger.className = "lens-toggle-trigger";
+  trigger.textContent = "\u25B8 Lenses";
+  trigger.setAttribute("aria-expanded", "false");
+
+  const content = document.createElement("div");
+  content.className = "lens-panel-content";
+  content.style.display = "none";
+
+  trigger.addEventListener("click", () => {
+    const open = content.style.display === "none";
+    content.style.display = open ? "block" : "none";
+    trigger.textContent = (open ? "\u25BE" : "\u25B8") + " Lenses";
+    trigger.setAttribute("aria-expanded", open ? "true" : "false");
+    panel.classList.toggle("open", open);
+  });
+
+  for (const dimId of dimIds) {
+    const dim = DIMENSIONS[dimId];
+    if (!dim) continue;
+
+    const row = document.createElement("div");
+    row.className = "lens-row";
+
+    const label = document.createElement("span");
+    label.className = "lens-label";
+    label.textContent = dim.groupLabel;
+
+    row.appendChild(label);
+    row.appendChild(createDimensionSelector(dimId));
+    content.appendChild(row);
+  }
+
+  panel.appendChild(trigger);
+  panel.appendChild(content);
+
+  return panel;
+}
+
+// --- Backward-compatible aliases (match jargon-toggle.js exports) ---
+
+/** @deprecated Use onDimensionChange("lang", fn) */
+function onModeChange(fn) {
+  onDimensionChange("lang", fn);
+}
+
+/** @deprecated Use createDimensionSelector("lang") */
+function createModeSelector() {
+  return createDimensionSelector("lang");
+}
+
+/** @deprecated Use createModeSelector() */
 const createToggleButton = createModeSelector;
 
 // === Lab code ===

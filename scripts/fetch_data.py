@@ -156,6 +156,75 @@ def fetch_order_book_snapshot():
     return snapshots
 
 
+def fetch_fred_series(series_id, label, start="1990-01-01"):
+    """Fetch a single FRED series as date->value dict."""
+    import urllib.request
+    import csv
+    from io import StringIO
+
+    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}&cosd={start}"
+    print(f"  Fetching {label} ({series_id}) from FRED...")
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        resp = urllib.request.urlopen(req, timeout=30)
+        text = resp.read().decode("utf-8")
+        reader = csv.DictReader(StringIO(text))
+        data = []
+        for row in reader:
+            date = row.get("DATE") or row.get("observation_date", "")
+            val = row.get(series_id, "")
+            if val and val != ".":
+                try:
+                    data.append({"date": date, "value": round(float(val), 4)})
+                except ValueError:
+                    pass
+        print(f"    Got {len(data)} data points")
+        return data
+    except Exception as e:
+        print(f"    ERROR: {e}")
+        return []
+
+
+def fetch_fed_funds_rate():
+    """Fetch effective federal funds rate (daily) from FRED."""
+    return fetch_fred_series("DFF", "Fed Funds Rate", "1990-01-01")
+
+
+def fetch_vix():
+    """Fetch CBOE VIX from Yahoo Finance."""
+    return fetch_yahoo("^VIX", "CBOE VIX", "1990-01-01")
+
+
+def compute_annual_returns(prices_data):
+    """Compute annual returns from daily price data for each asset."""
+    annual = {}
+    for key, asset in prices_data.items():
+        prices = asset["prices"]
+        if not prices:
+            continue
+
+        # Group by year
+        years = {}
+        for p in prices:
+            yr = p["date"][:4]
+            if yr not in years:
+                years[yr] = []
+            years[yr].append(p["close"])
+
+        returns = []
+        sorted_years = sorted(years.keys())
+        for yr in sorted_years:
+            vals = years[yr]
+            if len(vals) >= 20:  # need enough data points
+                ret = (vals[-1] / vals[0] - 1) * 100
+                returns.append({"year": int(yr), "return": round(ret, 2)})
+
+        annual[key] = {"name": asset["name"], "returns": returns}
+        print(f"    {asset['name']}: {len(returns)} annual returns")
+
+    return annual
+
+
 def save_json(filename, data):
     path = os.path.join(DATA_DIR, filename)
     with open(path, "w") as f:
@@ -229,6 +298,25 @@ def main():
     print("=== Order book snapshots ===")
     order_books = fetch_order_book_snapshot()
     save_json("order_books.json", order_books)
+    print()
+
+    # 5. Fed Funds Rate (regime overlay)
+    print("=== Fed Funds Rate ===")
+    fed_funds = fetch_fed_funds_rate()
+    save_json("fed_funds.json", fed_funds)
+    print()
+
+    # 6. VIX (volatility regime indicator)
+    print("=== VIX ===")
+    vix = fetch_vix()
+    if vix:
+        save_json("vix.json", {"name": "CBOE VIX", "prices": vix})
+    print()
+
+    # 7. Annual returns (derived from existing price data)
+    print("=== Annual returns ===")
+    annual_returns = compute_annual_returns(assets)
+    save_json("annual_returns.json", annual_returns)
     print()
 
     print("Data fetch complete.")

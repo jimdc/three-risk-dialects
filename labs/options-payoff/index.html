@@ -76,7 +76,7 @@
     import { createChart, autoTicks } from "../../shared/charts/chart.js";
     import { createSliderPanel } from "../../shared/components/slider.js";
     import { createQuiz } from "../../shared/quiz/quiz.js";
-    import { t, onModeChange, createModeSelector } from "../../shared/i18n/jargon-toggle.js";
+    import { t, getMode, onModeChange, onDimensionChange, createModeSelector, createLensPanel } from "../../shared/i18n/jargon-toggle.js";
 
     // --- Content ---
 
@@ -428,9 +428,45 @@
       }
     };
 
+    // --- Analogy content ---
+
+    const CONTENT_ANALOGY = {
+      title: {
+        physics: "Phase Transitions and Threshold Behavior",
+        biology: "Immune Activation Thresholds"
+      },
+      intro: {
+        physics: "An option payoff is a phase transition. Below the strike price, a call option is 'ice' \u2014 worthless, no energy. Above the strike, it melts into 'water' \u2014 value increases linearly with temperature (price). The strike price is the critical temperature. Time decay (theta) is like cooling: as the system approaches the phase boundary with less thermal energy (time), the probability of transitioning drops. Black-Scholes is the equation of state for this financial phase diagram.",
+        biology: "An option payoff mirrors immune activation. Below a pathogen threshold (strike price), the immune system stays dormant \u2014 no response (zero payoff). Above the threshold, the immune response activates proportionally to pathogen load (intrinsic value). Time decay is like immune tolerance \u2014 the longer exposure without reaching threshold, the less likely a strong response. The 'premium' is the cost of maintaining immune surveillance."
+      }
+    };
+
+    // --- Horizon config ---
+
+    const HORIZON_CONFIG = {
+      dayTrader:     { defaultDte: 1,   label: "0-1 DTE (daily theta)" },
+      annual:        { defaultDte: 90,  label: "Standard monthly/quarterly" },
+      generational:  { defaultDte: 365, label: "LEAPS (1-2yr)" }
+    };
+
+    // --- tResolved helper ---
+
+    function tResolved(field) {
+      const a = getMode('analogy');
+      if (a !== 'finance' && CONTENT_ANALOGY[field] && CONTENT_ANALOGY[field][a]) {
+        return CONTENT_ANALOGY[field][a];
+      }
+      return t(CONTENT[field]);
+    }
+
     // --- Mode selector ---
 
     document.querySelector('nav').appendChild(createModeSelector());
+
+    // --- Lens panel ---
+
+    const lensPanel = createLensPanel(['horizon', 'analogy']);
+    document.querySelector('nav').after(lensPanel);
 
     // --- State ---
 
@@ -813,10 +849,10 @@
 
     // --- Mode change handler ---
 
-    onModeChange(() => {
-      // Update page title and intro
-      document.getElementById("page-title").textContent = t(CONTENT.title);
-      document.getElementById("page-intro").textContent = t(CONTENT.intro);
+    function refreshAllText() {
+      // Update page title and intro (analogy-variant)
+      document.getElementById("page-title").textContent = tResolved('title');
+      document.getElementById("page-intro").textContent = tResolved('intro');
 
       // Update simplification note
       document.getElementById("simplification-note").textContent = t(CONTENT.simplificationNote);
@@ -839,10 +875,30 @@
 
       // Re-render charts to update canvas text
       updateAll();
+    }
+
+    onModeChange(() => {
+      refreshAllText();
+    });
+
+    // --- Dimension change handlers ---
+
+    onDimensionChange('analogy', () => {
+      refreshAllText();
+    });
+
+    onDimensionChange('horizon', (horizon) => {
+      const config = HORIZON_CONFIG[horizon];
+      if (config) {
+        panel.sliders.dte.setValue(config.defaultDte);
+      }
+      updateAll();
     });
 
     // Initial render
-    updateAll();
+    refreshAllText();
+    const initAnalogy = getMode('analogy');
+    if (initAnalogy !== 'finance') document.body.className = 'analogy-' + initAnalogy;
   </script>
 </body>
 </html>

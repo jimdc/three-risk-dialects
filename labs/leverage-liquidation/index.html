@@ -55,7 +55,7 @@
     import { createChart, autoTicks } from "../../shared/charts/chart.js";
     import { createSliderPanel } from "../../shared/components/slider.js";
     import { createQuiz } from "../../shared/quiz/quiz.js";
-    import { t, getMode, onModeChange, createModeSelector } from "../../shared/i18n/jargon-toggle.js";
+    import { t, getMode, onModeChange, createModeSelector, createLensPanel, onDimensionChange } from "../../shared/i18n/jargon-toggle.js";
 
     // --- Content ---
     const CONTENT = {
@@ -301,12 +301,67 @@
       }
     };
 
+    // --- Analogy Content (overrides CONTENT fields in physics/biology mode) ---
+    const CONTENT_ANALOGY = {
+      title: {
+        physics: "Mechanical Advantage and Structural Failure",
+        biology: "Enzyme Catalysis and Metabolic Overload"
+      },
+      intro: {
+        physics: "A lever amplifies force: a small input force produces a large output force, but the distance moved shrinks proportionally. Similarly, leverage amplifies financial returns. Just as a lever can snap under excessive load (structural failure), a leveraged position can be liquidated when the amplified loss exceeds the material's yield strength \u2014 here, the maintenance margin.",
+        biology: "Enzymes amplify reaction rates, sometimes by factors of millions. But every enzyme has a saturation point (Vmax). Push substrate concentration too high and the system cannot keep up \u2014 metabolic overload leads to cell death. Similarly, leverage amplifies returns, but if the 'substrate' (price movement) exceeds the system's capacity (maintenance margin), the position is liquidated."
+      },
+      simplificationNote: {
+        physics: "Real mechanical systems exhibit material fatigue, nonlinear stress-strain curves, and dynamic loading effects that this linear model omits. The analogy maps force amplification to return amplification and yield strength to maintenance margin.",
+        biology: "Real metabolic systems involve feedback loops, allosteric regulation, and multiple parallel pathways. This model maps enzyme amplification to leverage and substrate overload to margin breach, omitting those complexities."
+      },
+      chartPriceYAxis: {
+        physics: "Applied Force",
+        biology: "Time"
+      },
+      chartEquityXAxis: {
+        physics: "Displacement",
+        biology: "Substrate Concentration"
+      },
+      chartEquityYAxis: {
+        physics: "Material Stress ($)",
+        biology: "Metabolic Output"
+      }
+    };
+
+    // --- Regime Configuration ---
+    const REGIME_CONFIG = {
+      pre2008:   { start: "1990-01-01", end: "2007-12-31", label: "Pre-2008 (Great Moderation)", defaultVol: 15 },
+      postGFC:   { start: "2009-01-01", end: "2019-12-31", label: "Post-GFC (ZIRP era)", defaultVol: 12 },
+      postCOVID: { start: "2020-01-01", end: null, label: "Post-COVID", defaultVol: 30 }
+    };
+
+    // --- Horizon Configuration ---
+    const HORIZON_CONFIG = {
+      dayTrader:     { steps: 60,  dtLabel: "1 min",  volScale: 1 / Math.sqrt(252 * 390), label: "Intraday (1-min steps)" },
+      annual:        { steps: 252, dtLabel: "1 day",  volScale: 1 / Math.sqrt(252), label: "Annual (daily steps)" },
+      generational:  { steps: 60,  dtLabel: "1 year", volScale: 1, label: "Generational (yearly steps)" }
+    };
+
+    // --- tResolved helper (analogy-aware) ---
+    function tResolved(field) {
+      const a = getMode('analogy');
+      if (a !== 'finance' && CONTENT_ANALOGY[field] && CONTENT_ANALOGY[field][a]) {
+        return CONTENT_ANALOGY[field][a];
+      }
+      return t(CONTENT[field]);
+    }
+
     // --- Constants ---
     const ENTRY_PRICE = 100;
-    const STEPS = 60;
+    let STEPS = 252;
 
     // --- Toggle button ---
     document.querySelector('nav').appendChild(createModeSelector());
+
+    // --- Lens panel (horizon, regime, analogy) ---
+    const lensPanel = createLensPanel(["horizon", "regime", "analogy"]);
+    document.querySelector('nav').after(lensPanel);
 
     // --- Controls ---
     const sliderPanel = createSliderPanel("Parameters", [
@@ -406,7 +461,13 @@
 
       updateReadouts(equity, leverage, maintenance);
 
-      const prices = generatePricePath(ENTRY_PRICE, STEPS, volatility, 0, 1 / 252);
+      // Horizon-aware dt: volScale converts annual vol to per-step vol
+      const horizon = getMode('horizon');
+      const hConfig = HORIZON_CONFIG[horizon];
+      STEPS = hConfig.steps;
+      const dt = hConfig.volScale * hConfig.volScale; // dt = volScale^2 since generatePricePath uses sqrt(dt)
+
+      const prices = generatePricePath(ENTRY_PRICE, STEPS, volatility, 0, dt);
       const result = equityPath(prices, equity, leverage, maintenance);
 
       const liqPx = liquidationPrice(ENTRY_PRICE, leverage, maintenance);
@@ -431,7 +492,7 @@
       chart.clear();
       chart.drawAxes(
         t(CONTENT.chartPriceXAxis),
-        t(CONTENT.chartPriceYAxis),
+        tResolved('chartPriceYAxis'),
         autoTicks(xMin, xMax, 6),
         autoTicks(yMin, yMax, 5)
       );
@@ -470,8 +531,8 @@
       chart.setRange([xMin, xMax], [yMin, yMax]);
       chart.clear();
       chart.drawAxes(
-        t(CONTENT.chartEquityXAxis),
-        t(CONTENT.chartEquityYAxis),
+        tResolved('chartEquityXAxis'),
+        tResolved('chartEquityYAxis'),
         autoTicks(xMin, xMax, 6),
         autoTicks(yMin, yMax, 5)
       );
@@ -559,12 +620,12 @@
 
     // --- Mode change handler ---
     onModeChange(() => {
-      // Update title and intro
-      document.getElementById("lab-title").textContent = t(CONTENT.title);
-      document.getElementById("lab-intro").textContent = t(CONTENT.intro);
+      // Update title and intro (analogy-aware)
+      document.getElementById("lab-title").textContent = tResolved('title');
+      document.getElementById("lab-intro").textContent = tResolved('intro');
 
-      // Update simplification note
-      document.getElementById("simplification-note").textContent = t(CONTENT.simplificationNote);
+      // Update simplification note (analogy-aware)
+      document.getElementById("simplification-note").textContent = tResolved('simplificationNote');
 
       // Update button text
       generateBtn.textContent = t(CONTENT.buttonGenerate);
@@ -649,10 +710,55 @@
       quizContainer.appendChild(newQuizEl);
     });
 
+    // --- Analogy dimension change handler ---
+    onDimensionChange('analogy', (mode) => {
+      // Update title, intro, simplification note
+      document.getElementById("lab-title").textContent = tResolved('title');
+      document.getElementById("lab-intro").textContent = tResolved('intro');
+      document.getElementById("simplification-note").textContent = tResolved('simplificationNote');
+
+      // Toggle body class for analogy styling
+      document.body.className = mode === 'finance' ? '' : 'analogy-' + mode;
+
+      // Re-render charts with updated axis labels
+      runSimulation();
+    });
+
+    // --- Regime dimension change handler ---
+    onDimensionChange('regime', (mode) => {
+      // Change the default volatility slider value based on regime
+      const regimeVol = REGIME_CONFIG[mode].defaultVol;
+      const volSlider = sliderPanel.element.querySelector('#slider-volatility');
+      if (volSlider) {
+        volSlider.value = regimeVol;
+        volSlider.dispatchEvent(new Event('input'));
+      } else {
+        // Fallback: set via slider panel internals if available
+        const sliders = sliderPanel.element.querySelectorAll('input[type="range"]');
+        // Volatility is the 4th slider (index 3)
+        if (sliders[3]) {
+          sliders[3].value = regimeVol;
+          sliders[3].dispatchEvent(new Event('input'));
+        }
+      }
+
+      // Re-run simulation with new vol
+      runSimulation();
+    });
+
+    // --- Horizon dimension change handler ---
+    onDimensionChange('horizon', (mode) => {
+      // Update STEPS and re-run simulation (dt is recalculated inside runSimulation)
+      STEPS = HORIZON_CONFIG[mode].steps;
+      runSimulation();
+    });
+
     // --- Init ---
-    document.getElementById("lab-title").textContent = t(CONTENT.title);
-    document.getElementById("lab-intro").textContent = t(CONTENT.intro);
-    document.getElementById("simplification-note").textContent = t(CONTENT.simplificationNote);
+    document.getElementById("lab-title").textContent = tResolved('title');
+    document.getElementById("lab-intro").textContent = tResolved('intro');
+    document.getElementById("simplification-note").textContent = tResolved('simplificationNote');
+    const initAnalogy = getMode('analogy');
+    if (initAnalogy !== 'finance') document.body.className = 'analogy-' + initAnalogy;
     runSimulation();
   </script>
 
